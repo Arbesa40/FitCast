@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder icon: a phone shape next to a wide TV shape. Replace before release. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#1E88E5" android:pathData="M4,4h40v40h-40z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M9,14h8v20h-8z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M20,16h20v14h-20z" />
+    <path android:fillColor="#1E88E5" android:pathData="M22,18h16v10h-16z" />
+</vector>
