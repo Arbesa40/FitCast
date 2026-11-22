@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monochrome status-bar icon: a TV outline with a small phone in front of it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- TV frame (outline) -->
+    <!-- TV frame -->
     <path
         android:fillColor="#FFFFFFFF"
         android:pathData="M8,3h14v12h-8v-2h6v-8h-10v1h-2z" />

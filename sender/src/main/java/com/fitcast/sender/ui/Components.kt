@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fitcast.sender.R
 
-// The "fitcast" wordmark: "fit" in brand red, "cast" in the text colour (white on dark)
 @Composable
 fun Wordmark(size: TextUnit = 26.sp) {
     val red = MaterialTheme.colorScheme.primary
@@ -56,7 +55,6 @@ fun Wordmark(size: TextUnit = 26.sp) {
     )
 }
 
-// Home top bar: logo + wordmark, settings button on the right
 @Composable
 fun BrandTopBar(onSettings: () -> Unit) {
     TopAppBar(
@@ -80,7 +78,6 @@ fun BrandTopBar(onSettings: () -> Unit) {
     )
 }
 
-// Top bar with a back arrow, for secondary screens
 @Composable
 fun BackTopBar(title: String, onBack: () -> Unit) {
     TopAppBar(
@@ -105,7 +102,6 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-// A rounded group of setting rows
 @Composable
 fun SettingsGroup(content: @Composable () -> Unit) {
     Card(

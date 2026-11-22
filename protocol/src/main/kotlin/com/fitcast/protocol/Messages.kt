@@ -1,12 +1,10 @@
 package com.fitcast.protocol
 
-// Typed control messages
 sealed interface Message {
     val type: PacketType
     fun encode(): ByteArray
 
     companion object {
-        // Decodes a control packet into its message
         fun decode(packet: Packet): Message? {
             val r = PayloadReader(packet.payload, 0, packet.length)
             return when (packet.type) {
@@ -26,14 +24,12 @@ sealed interface Message {
     }
 }
 
-// Physical display of a device, as measured at runtime (never hard-coded)
 data class DisplayInfo(
     val widthPx: Int,
     val heightPx: Int,
     val densityDpi: Int,
     val refreshRateHz: Float,
 ) {
-    // width / height, e.g
     val aspectRatio: Float get() = if (heightPx == 0) 0f else widthPx.toFloat() / heightPx
 
     internal fun write(w: PayloadWriter) {
@@ -45,7 +41,6 @@ data class DisplayInfo(
     }
 }
 
-// Largest video the device can encode (sender) or decode (receiver)
 data class VideoLimits(
     val maxWidth: Int,
     val maxHeight: Int,
@@ -60,24 +55,16 @@ data class VideoLimits(
     }
 }
 
-// Capability exchange, sent by both sides (see the handshake diagram on [Message])
 data class Hello(
     val protocolVersion: Int = Protocol.VERSION,
     val role: Role,
-    // User-visible device name ("Edwin's Pixel", "Living room TV")
     val deviceName: String,
-    // Manufacturer + model, for diagnostics ("samsung SM-A546E")
     val deviceModel: String,
-    // Sender: the 4-digit code typed by the user, or "" when presenting [pairingToken]
     val pairingCode: String = "",
-    // Sender: token from an earlier successful pairing with this receiver, or ""
     val pairingToken: String = "",
     val display: DisplayInfo,
-    // Sender: max encode size
     val videoLimits: VideoLimits,
-    // MIME types, e.g
     val videoCodecs: List<String>,
-    // MIME types, e.g
     val audioCodecs: List<String>,
 ) : Message {
     enum class Role(val code: Int) {
@@ -105,9 +92,6 @@ data class Hello(
         .toByteArray()
 
     companion object {
-        // Reads only the protocol version from a HELLO payload
-        fun peekVersion(packet: Packet): Int = PayloadReader(packet.payload, 0, packet.length).u16()
-
         internal fun decode(r: PayloadReader): Hello {
             val version = r.u16()
             if (version != Protocol.VERSION) throw ProtocolVersionMismatchException(version)
@@ -127,22 +111,17 @@ data class Hello(
     }
 }
 
-// Receiver's answer to the sender's HELLO
 data class HelloAck(
     val status: Status,
     val protocolVersion: Int = Protocol.VERSION,
-    // Human-readable explanation, shown to the user on rejection
     val message: String = "",
-    // On OK: token the sender stores to reconnect later without a code
     val pairingToken: String = "",
 ) : Message {
     enum class Status(val code: Int) {
         OK(0),
         VERSION_MISMATCH(1),
-        // Unknown sender and no code given: ask the user for the code shown on the TV
         PAIRING_REQUIRED(2),
         BAD_PAIRING_CODE(3),
-        // Another phone is already streaming to this receiver
         BUSY(4),
         ERROR(5);
 
@@ -163,15 +142,12 @@ data class HelloAck(
     }
 }
 
-// Video stream configuration
 class VideoConfig(
-    // MediaFormat MIME type, e.g
     val mime: String,
     val width: Int,
     val height: Int,
     val fps: Int,
     val bitrate: Int,
-    // Codec-specific data
     val csd0: ByteArray,
     val csd1: ByteArray = Packet.EMPTY,
 ) : Message {
@@ -196,14 +172,11 @@ class VideoConfig(
     }
 }
 
-// Audio stream configuration
 class AudioConfig(
-    // e.g
     val mime: String,
     val sampleRate: Int,
     val channelCount: Int,
     val bitrate: Int,
-    // For AAC: the 2-byte AudioSpecificConfig
     val csd0: ByteArray,
 ) : Message {
     override val type get() = PacketType.AUDIO_CONFIG
@@ -226,7 +199,6 @@ class AudioConfig(
     }
 }
 
-// RTT probe
 data class Ping(val id: Int, val sentAtUs: Long) : Message {
     override val type get() = PacketType.PING
     override fun encode(): ByteArray = PayloadWriter(12).i32(id).i64(sentAtUs).toByteArray()
@@ -236,7 +208,6 @@ data class Ping(val id: Int, val sentAtUs: Long) : Message {
     }
 }
 
-// Answer to [Ping]
 data class Pong(val id: Int, val pingSentAtUs: Long, val repliedAtUs: Long) : Message {
     override val type get() = PacketType.PONG
     override fun encode(): ByteArray = PayloadWriter(20).i32(id).i64(pingSentAtUs).i64(repliedAtUs).toByteArray()
@@ -246,18 +217,15 @@ data class Pong(val id: Int, val pingSentAtUs: Long, val repliedAtUs: Long) : Me
     }
 }
 
-// Receiver → sender: please send an IDR frame as soon as possible
 data object RequestKeyframe : Message {
     override val type get() = PacketType.REQUEST_KEYFRAME
     override fun encode(): ByteArray = Packet.EMPTY
 }
 
-// Periodic playback statistics from receiver to sender (for the sender's stats UI and adaptive bitrate)
 data class Stats(
     val framesReceived: Long,
     val framesRendered: Long,
     val framesDropped: Long,
-    // How much decoded-but-not-yet-shown video is buffered, in ms
     val bufferedMs: Int,
     val avgDecodeMs: Float,
     val renderFps: Float,
@@ -274,13 +242,10 @@ data class Stats(
     }
 }
 
-// Sender → receiver: something the TV viewer should know about
 data class Notice(val kind: Kind, val message: String = "") : Message {
     enum class Kind(val code: Int) {
         CLEAR(0),
-        // Captured frames are completely black, usually a protected (FLAG_SECURE / DRM) app
         BLACK_SCREEN(1),
-        // Android 14+ single-app sharing: the shared app is not visible on the phone right now
         CONTENT_HIDDEN(2),
         INFO(3);
 
@@ -297,15 +262,12 @@ data class Notice(val kind: Kind, val message: String = "") : Message {
     }
 }
 
-// Orderly disconnect
 data class Bye(val reason: Reason, val message: String = "") : Message {
     enum class Reason(val code: Int) {
         USER_STOPPED(0),
-        // Capture ended by the system (e.g. user revoked screen sharing, Android 14 single-app share closed)
         CAPTURE_ENDED(1),
         ERROR(2),
         PROTOCOL_ERROR(3),
-        // Receiver app closing or TV going to sleep
         SHUTDOWN(4),
         UNKNOWN(255);
 

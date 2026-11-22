@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Window theme only (avoids a white flash at launch); in-app styling is the Compose FitCastTheme. -->
+    <!-- Window theme only to avoid a white flash at launch -->
     <style name="Theme.FitCast" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#FFF6F6F8</item>
     </style>

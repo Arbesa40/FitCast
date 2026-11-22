@@ -24,21 +24,16 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-// The crop pipeline
 class GlCropRenderer(private val listener: Listener) {
-
     interface Listener {
-        // The crop actually being drawn changed (for the UI)
         fun onCropChanged(effectiveMode: CropMode, rect: NormRect) {}
 
-        // A frame was submitted to the encoder
         fun onFrameDrawn() {}
     }
 
     private val thread = HandlerThread("FitCast-GL").apply { start() }
     private val handler = Handler(thread.looper)
 
-    // ---- GL-thread state ----------------------------------------------------------------
     private lateinit var egl: EglCore
     private var offscreen: EGLSurface = EGL14.EGL_NO_SURFACE
     private var window: EGLSurface = EGL14.EGL_NO_SURFACE
@@ -72,7 +67,6 @@ class GlCropRenderer(private val listener: Listener) {
     private var lastReportedRect: NormRect? = null
     private var lastReportedMode: CropMode? = null
 
-    // Detection framebuffer
     private var fbo = 0
     private var fboTexture = 0
     private var gridW = 0
@@ -82,14 +76,12 @@ class GlCropRenderer(private val listener: Listener) {
     private var lastDetectMs = 0L
 
     private val quad: FloatBuffer = floatBuffer(
-        // x, y, u, v  (triangle strip)
         -1f, -1f, 0f, 0f,
         1f, -1f, 1f, 0f,
         -1f, 1f, 0f, 1f,
         1f, 1f, 1f, 1f,
     )
 
-    // Sets up EGL and the capture SurfaceTexture
     fun start(captureWidth: Int, captureHeight: Int): Surface {
         var result: Surface? = null
         var failure: Throwable? = null
@@ -118,7 +110,6 @@ class GlCropRenderer(private val listener: Listener) {
         return result ?: error("GL setup produced no surface")
     }
 
-    // Points the renderer at a new encoder input surface ([surface] = null detaches)
     fun setOutput(surface: Surface?, width: Int, height: Int, fps: Int) {
         runBlocking {
             if (window != EGL14.EGL_NO_SURFACE) {
@@ -130,7 +121,7 @@ class GlCropRenderer(private val listener: Listener) {
                 window = egl.createWindowSurface(surface)
                 outW = width
                 outH = height
-                // Allow slight jitter so a 60 Hz source isn't decimated to 30 fps.
+                // Allow slight jitter so a 60 Hz source is not cut to 30 fps
                 minFrameIntervalNs = if (fps > 0) (1_000_000_000L / fps) * 85 / 100 else 0L
                 FcLog.i(TAG, "Output surface ${width}x$height @$fps")
                 if (hasFrame) postRedraw(0)
@@ -138,7 +129,6 @@ class GlCropRenderer(private val listener: Listener) {
         }
     }
 
-    // The phone rotated / unfolded: the VirtualDisplay was resized to [w] x [h]
     fun setCaptureSize(w: Int, h: Int) = handler.post {
         if (w == captureW && h == captureH) return@post
         captureW = w
@@ -156,11 +146,10 @@ class GlCropRenderer(private val listener: Listener) {
         this.receiverAspect = receiverAspect
         this.safeRegion = safeRegion
         updateCropTarget(animate = true)
-        lastDetectMs = 0L // run AUTO detection on the next frame
+        lastDetectMs = 0L // Run auto detection on the next frame
         if (hasFrame) postRedraw(0)
     }
 
-    // Forgets the current video area and fits again from scratch ("Refit video")
     fun refit() = handler.post {
         stabilizer.reset()
         detector.reset()
@@ -169,7 +158,6 @@ class GlCropRenderer(private val listener: Listener) {
         FcLog.i(TAG, "Refit requested")
     }
 
-    // Draws the last frame again (e.g. after a keyframe request on a static screen)
     fun requestRedraw() = handler.post { if (hasFrame) postRedraw(0) }
 
     fun release() {
@@ -195,8 +183,6 @@ class GlCropRenderer(private val listener: Listener) {
         thread.quitSafely()
     }
 
-    // ---- GL thread internals ------------------------------------------------------------
-
     private fun onFrameAvailable() {
         val st = surfaceTexture ?: return
         try {
@@ -209,7 +195,7 @@ class GlCropRenderer(private val listener: Listener) {
         if (window == EGL14.EGL_NO_SURFACE) return
         val now = System.nanoTime()
         val wait = minFrameIntervalNs - (now - lastDrawNs)
-        // Frame-rate cap: skip drawing now, but make sure the latest frame is drawn soon.
+        // Over the frame rate cap so skip now but draw the latest frame soon
         if (wait > 0) postRedraw(wait / 1_000_000L + 1) else drawFrame()
     }
 
@@ -228,7 +214,6 @@ class GlCropRenderer(private val listener: Listener) {
         egl.makeCurrent(window)
         st.getTransformMatrix(texMatrix)
 
-        // 1) Encoder frame: clear to black, then draw the cropped texture into a centred viewport.
         val crop = animator.value(nowMs)
         val contentAspect = crop.pixelAspect(captureW, captureH)
         val vp = CropMath.fitViewport(contentAspect, outW, outH)
@@ -246,7 +231,6 @@ class GlCropRenderer(private val listener: Listener) {
         lastDrawNs = ptsNs
         listener.onFrameDrawn()
 
-        // 2) AUTO: sample a small copy of the screen a few times a second to find the moving video area.
         if (CropMath.effectiveMode(cropMode, captureW, captureH) == CropMode.AUTO &&
             nowMs - lastDetectMs >= DETECT_INTERVAL_MS
         ) {
@@ -263,7 +247,7 @@ class GlCropRenderer(private val listener: Listener) {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexture)
         GLES20.glUniformMatrix4fv(uTexMatrix, 1, false, texMatrix, 0)
-        // Crop rect is top-left based; texture space has v = 0 at the bottom of the image.
+        // Crop rect is top left based while texture v starts at the bottom
         GLES20.glUniform4f(uCrop, crop.left, 1f - crop.bottom, crop.width, crop.height)
         quad.position(0)
         GLES20.glVertexAttribPointer(aPosition, 2, GLES20.GL_FLOAT, false, 16, quad)
@@ -302,7 +286,7 @@ class GlCropRenderer(private val listener: Listener) {
                 }
             }
             VideoRegionDetector.Result.NotVideo -> {
-                // Something moves that isn't a video (spinner, scrolling feed, animated ad)
+                // Something moves that is not a video such as a spinner or scrolling feed
                 if (notVideoSinceMs == 0L) notVideoSinceMs = nowMs
                 val portrait = captureH > captureW
                 if (portrait && stabilizer.applied != null && nowMs - notVideoSinceMs > NOT_VIDEO_RESET_MS) {
@@ -313,7 +297,7 @@ class GlCropRenderer(private val listener: Listener) {
             }
             VideoRegionDetector.Result.NoMotion -> {
                 notVideoSinceMs = 0L
-                // A paused video keeps its crop; after 30 s with nothing moving (user left the video) show the full screen.
+                // A paused video keeps its crop but after 30 s of no motion show the full screen
                 if (stabilizer.applied != null && nowMs - lastMotionMs > NO_MOTION_RESET_MS) {
                     FcLog.i(TAG, "No video motion for ${NO_MOTION_RESET_MS / 1000} s: showing the full screen")
                     stabilizer.reset()
@@ -356,7 +340,6 @@ class GlCropRenderer(private val listener: Listener) {
         uCrop = GLES20.glGetUniformLocation(program, "uCrop")
     }
 
-    // (Re)creates the small framebuffer used for AUTO detection, sized to the capture aspect
     private fun setupDetectionTarget() {
         if (captureW <= 0 || captureH <= 0) return
         val longSide = DETECT_LONG_SIDE
@@ -414,7 +397,7 @@ class GlCropRenderer(private val listener: Listener) {
             attribute vec4 aPosition;
             attribute vec2 aTexCoord;
             uniform mat4 uTexMatrix;
-            uniform vec4 uCrop; // u0, v0, uScale, vScale
+            uniform vec4 uCrop; // u0 v0 uScale vScale
             varying vec2 vTexCoord;
             void main() {
                 gl_Position = aPosition;

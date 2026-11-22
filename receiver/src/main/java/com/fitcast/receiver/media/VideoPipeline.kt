@@ -9,7 +9,6 @@ import com.fitcast.protocol.VideoConfig
 import com.fitcast.receiver.util.RxLog
 import java.nio.ByteBuffer
 
-// H.264 decoder rendering straight to the SurfaceView's Surface, on one dedicated thread that both feeds input and releases output
 class VideoPipeline(
     private val pool: BufferPool,
     private val surface: Surface,
@@ -28,11 +27,9 @@ class VideoPipeline(
     private var config: VideoConfig? = null
     private var codec: MediaCodec? = null
 
-    // Output held back by A/V sync.
     private var heldIndex = -1
     private var heldPtsUs = 0L
 
-    // Stats
     @Volatile var framesReceived = 0L
         private set
     @Volatile var framesRendered = 0L
@@ -56,16 +53,15 @@ class VideoPipeline(
     }
 
     fun configure(cfg: VideoConfig) {
-        if (cfg == config && pendingConfig == null) return // duplicate (encoders may report the format twice)
+        if (cfg == config && pendingConfig == null) return // Duplicate since encoders may report the format twice
         pendingConfig = cfg
-        // Frames for the new config start with a keyframe; drop the old ones now.
+        // Frames for the new config start with a keyframe so drop the old ones
         queue.reset()
     }
 
-    // Takes ownership of [data] (a pool array)
     fun push(data: ByteArray, length: Int, ptsUs: Long, keyFrame: Boolean) {
         framesReceived++
-        // While A/V sync holds frames, allow a larger backlog before dropping.
+        // Allow a larger backlog while AV sync holds frames
         queue.maxSpanUs = if (audioClock() != null) 400_000 else 150_000
         if (queue.push(EncodedFrame(data, length, ptsUs, keyFrame, System.nanoTime()))) listener.requestKeyFrame()
     }
@@ -87,7 +83,7 @@ class VideoPipeline(
                 drain(c, info)
             } catch (e: Exception) {
                 if (!running) break
-                // MediaCodec.CodecException / IllegalStateException: rebuild the decoder and resync on a keyframe.
+                // Rebuild the decoder and resync on a keyframe
                 RxLog.w(TAG, "Decoder error, reconfiguring", e)
                 val cfg = config
                 releaseCodec()
@@ -102,11 +98,10 @@ class VideoPipeline(
     }
 
     private fun feed(c: MediaCodec) {
-        // Don't wait long for input if an output frame is being held for sync.
         val frame = queue.poll(if (heldIndex >= 0) 0 else 4) ?: return
         val idx = c.dequeueInputBuffer(if (heldIndex >= 0) 0 else 5_000)
         if (idx < 0) {
-            // Decoder input is full (usually because output is held for A/V sync): retry later.
+            // Input is full while output is held for sync so retry later
             queue.pushFront(frame)
             return
         }
@@ -149,7 +144,6 @@ class VideoPipeline(
         }
     }
 
-    // Renders or drops the output buffer if it's time; returns false if it must wait
     private fun releaseIfDue(c: MediaCodec, index: Int, ptsUs: Long): Boolean {
         return when (val d = AvSync.decide(ptsUs, audioClock())) {
             AvSync.Decision.Render -> {
@@ -164,7 +158,7 @@ class VideoPipeline(
                 true
             }
             is AvSync.Decision.Wait -> {
-                // Sleep a little (at most 5 ms) so input keeps flowing while we wait.
+                // Sleep at most 5 ms so input keeps flowing
                 Thread.sleep(minOf(d.us / 1000, 5L).coerceAtLeast(1L))
                 false
             }
@@ -198,7 +192,7 @@ class VideoPipeline(
         try {
             c.configure(format, surface, null, 0)
         } catch (e: Exception) {
-            // Retry with only the essentials (some old TV decoders reject optional keys).
+            // Retry with only the essentials since some old TV decoders reject optional keys
             RxLog.w(TAG, "configure with optional keys failed, retrying minimal", e)
             c.reset()
             val minimal = MediaFormat.createVideoFormat(cfg.mime, cfg.width, cfg.height)

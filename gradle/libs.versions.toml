@@ -1,5 +1,4 @@
-# Central version catalog. Android Studio's "Upgrade Assistant" / lint will
-# suggest newer versions; bump them together (AGP <-> Gradle <-> Kotlin must be compatible).
+# Keep AGP Gradle and Kotlin versions compatible when upgrading
 [versions]
 agp = "8.11.1"
 kotlin = "2.2.0"

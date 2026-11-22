@@ -12,9 +12,9 @@ class FitCastApp : Application() {
         SenderSettings.init(this)
         FcLog.verboseFrames = SenderSettings.current.verboseLogging
         MirrorService.ensureChannels(this)
-        // If a previous session was killed while the phone was muted, give the user their sound back.
+        // Restore sound if a previous session was killed while muted
         PhoneAudioMuter.restoreIfNeeded(this)
-        // If the last session was killed by the system, explain it (see MirrorService).
+        // Explain if the last session was killed by the system
         MirrorService.checkForUnexpectedDeath(this)
     }
 }

@@ -25,12 +25,10 @@ import com.fitcast.sender.video.CropMode
 class SettingsActions(
     val onBack: () -> Unit,
     val onOpen: (AppScreen) -> Unit,
-    // Applies a picture-fit change to a running session
     val onCropChanged: (CropMode) -> Unit,
     val onForgetTvs: () -> Unit,
 )
 
-// Only the choices a user actually needs; everything else is automatic
 @Composable
 fun SettingsScreen(actions: SettingsActions) {
     val prefs by SenderSettings.flow.collectAsState()

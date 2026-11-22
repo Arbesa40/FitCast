@@ -15,9 +15,8 @@ import com.fitcast.protocol.MonotonicClock
 import com.fitcast.sender.util.FcLog
 import java.nio.ByteBuffer
 
-// Captures what other apps are playing (AudioPlaybackCapture, Android 10+) and encodes it to AAC-LC
+// Captures audio from other apps and encodes it to AAC
 class AudioCaptureEncoder(private val sink: Sink) {
-
     interface Sink {
         fun onAudioConfig(config: AudioConfig)
         fun onAudioFrame(buffer: ByteBuffer, info: MediaCodec.BufferInfo)
@@ -31,13 +30,11 @@ class AudioCaptureEncoder(private val sink: Sink) {
     var sampleRate = 0
         private set
 
-    // Last time (uptime ms) the captured audio was not silent; 0 if never
     @Volatile var lastSoundMs = 0L
         private set
     private val channels = 2
 
-    // Throws if capture can't start (no permission, unsupported)
-    @SuppressLint("MissingPermission") // RECORD_AUDIO is checked by the caller before starting
+    @SuppressLint("MissingPermission") // The caller checks the record audio permission
     fun start(projection: MediaProjection) {
         val captureConfig = AudioPlaybackCaptureConfiguration.Builder(projection)
             .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
@@ -58,7 +55,7 @@ class AudioCaptureEncoder(private val sink: Sink) {
                             .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
                             .build()
                     )
-                    .setBufferSizeInBytes(maxOf(minBuf * 2, rate / 10 * channels * 2)) // ≥100 ms
+                    .setBufferSizeInBytes(maxOf(minBuf * 2, rate / 10 * channels * 2)) // At least 100 ms
                     .setAudioPlaybackCaptureConfig(captureConfig)
                     .build()
                 if (r.state != AudioRecord.STATE_INITIALIZED) {
@@ -98,7 +95,7 @@ class AudioCaptureEncoder(private val sink: Sink) {
         return c
     }
 
-    // One thread both feeds PCM in and drains AAC out (synchronous MediaCodec mode)
+    // One thread feeds PCM in and drains AAC out in synchronous mode
     private fun loop(r: AudioRecord, c: MediaCodec) {
         val pcm = ByteArray(4096)
         val ts = AudioTimestamp()
@@ -112,7 +109,6 @@ class AudioCaptureEncoder(private val sink: Sink) {
                     if (n < 0) throw IllegalStateException("AudioRecord.read returned $n")
                     continue
                 }
-                // Capture time of the first sample in this chunk.
                 val ptsUs = if (r.getTimestamp(ts, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS) {
                     val framesSinceStamp = framesRead - ts.framePosition
                     ts.nanoTime / 1000 + framesSinceStamp * 1_000_000L / sampleRate
@@ -144,7 +140,6 @@ class AudioCaptureEncoder(private val sink: Sink) {
         }
     }
 
-    // True if every 16-bit sample in the chunk is (nearly) zero
     private fun isSilent(pcm: ByteArray, n: Int): Boolean {
         var i = 0
         while (i + 1 < n) {

@@ -11,22 +11,16 @@ import android.view.Surface
 import android.view.WindowManager
 import com.fitcast.sender.video.NormRect
 
-// A snapshot of the phone's main display, always read at runtime (nothing hard-coded)
 data class DisplaySnapshot(
-    // Full display size in the CURRENT rotation, including system bars and cutout areas
     val widthPx: Int,
     val heightPx: Int,
     val densityDpi: Int,
     val refreshRateHz: Float,
-    // Surface.ROTATION_0 / 90 / 180 / 270
     val rotation: Int,
-    // Cutout safe insets in pixels for the current rotation (all 0 if no cutout)
     val cutoutInsets: Rect,
 ) {
-    val isLandscape: Boolean get() = widthPx > heightPx
     val aspectRatio: Float get() = if (heightPx == 0) 0f else widthPx.toFloat() / heightPx
 
-    // The part of the screen that can contain app content: the full screen minus cutout bands
     val safeRegion: NormRect
         get() = if (widthPx == 0 || heightPx == 0) NormRect.FULL else NormRect(
             cutoutInsets.left.toFloat() / widthPx,
@@ -45,7 +39,6 @@ data class DisplaySnapshot(
     }
 }
 
-// Reads display metrics: WindowManager.maximumWindowMetrics on API 30+, Display.getRealMetrics before that
 class DisplayMetricsReader(context: Context) {
     private val appContext = context.applicationContext
     private val displayManager = appContext.getSystemService(DisplayManager::class.java)
@@ -63,13 +56,12 @@ class DisplayMetricsReader(context: Context) {
         var width = 0
         var height = 0
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // maximumWindowMetrics = the whole display area in the current rotation
             try {
                 val bounds = windowManager.maximumWindowMetrics.bounds
                 width = bounds.width()
                 height = bounds.height()
             } catch (e: RuntimeException) {
-                // Some OEM builds are strict about non-visual contexts; fall through to DisplayMetrics.
+                // Some OEM builds reject non visual contexts so fall back to DisplayMetrics
             }
         }
         if (width <= 0 || height <= 0) {
@@ -87,7 +79,6 @@ class DisplayMetricsReader(context: Context) {
         return DisplaySnapshot(width, height, density, refresh, rotation, insets)
     }
 
-    // Calls [onChange] (on [handler]'s thread) whenever the default display changes: rotation, resolution switch, fold/unfold
     fun listen(handler: Handler, onChange: (DisplaySnapshot) -> Unit): () -> Unit {
         var last = read()
         val listener = object : DisplayManager.DisplayListener {

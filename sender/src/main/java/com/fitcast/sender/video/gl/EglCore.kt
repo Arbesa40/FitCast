@@ -8,13 +8,12 @@ import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import android.view.Surface
 
-// Minimal EGL wrapper (after Grafika's EglCore)
+// Minimal EGL wrapper based on Grafika
 class EglCore {
     val display: EGLDisplay
     val context: EGLContext
     private val config: EGLConfig
 
-    // True if the config can create pbuffer surfaces; otherwise we rely on surfaceless contexts
     val supportsPbuffer: Boolean
 
     init {
@@ -58,7 +57,6 @@ class EglCore {
         return s
     }
 
-    // A 1x1 offscreen surface, or EGL_NO_SURFACE if pbuffers aren't supported (surfaceless)
     fun createOffscreenSurface(): EGLSurface {
         if (!supportsPbuffer) return EGL14.EGL_NO_SURFACE
         val attribs = intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
@@ -75,7 +73,6 @@ class EglCore {
 
     fun swapBuffers(surface: EGLSurface): Boolean = EGL14.eglSwapBuffers(display, surface)
 
-    // Stamps the next frame on [surface]; the encoder copies this into BufferInfo.presentationTimeUs
     fun setPresentationTime(surface: EGLSurface, nanos: Long) {
         EGLExt.eglPresentationTimeANDROID(display, surface, nanos)
     }
@@ -97,7 +94,7 @@ class EglCore {
     }
 
     companion object {
-        // EGLExt.EGL_RECORDABLE_ANDROID (constant only exposed from API 26)
+        // EGL RECORDABLE ANDROID is only exposed from API 26
         private const val EGL_RECORDABLE_ANDROID = 0x3142
     }
 }

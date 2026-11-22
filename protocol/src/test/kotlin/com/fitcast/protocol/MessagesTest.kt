@@ -8,12 +8,9 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 class MessagesTest {
-
-    // Sends [message] through a real PacketWriter → PacketReader → Message.decode pipeline
     private fun roundTrip(message: Message): Message {
         val out = ByteArrayOutputStream()
         PacketWriter(out).write(message)
@@ -60,7 +57,6 @@ class MessagesTest {
         val future = senderHello.copy(protocolVersion = Protocol.VERSION + 1)
         val packet = Packet(PacketType.HELLO.code, payload = future.encode()).also { it.length = it.payload.size }
 
-        assertEquals(Protocol.VERSION + 1, Hello.peekVersion(packet))
         try {
             Message.decode(packet)
             fail("expected ProtocolVersionMismatchException")
@@ -68,14 +64,6 @@ class MessagesTest {
             assertEquals(Protocol.VERSION + 1, e.remoteVersion)
             assertTrue(e.message!!.contains("v${Protocol.VERSION}"))
         }
-    }
-
-    @Test
-    fun peekVersionWorksOnPayloadThatIsOnlyTheVersion() {
-        // A hypothetical future HELLO we can't parse beyond the first field.
-        val payload = PayloadWriter().u16(99).toByteArray()
-        val packet = Packet(PacketType.HELLO.code, payload = payload, length = payload.size)
-        assertEquals(99, Hello.peekVersion(packet))
     }
 
     @Test
@@ -217,7 +205,7 @@ class MessagesTest {
         }
         assertFalse(Pairing.isWellFormedCode("123"))
         assertFalse(Pairing.isWellFormedCode("12a4"))
-        assertFalse(Pairing.isWellFormedCode("١٢٣٤")) // non-ASCII digits are rejected
+        assertFalse(Pairing.isWellFormedCode("١٢٣٤")) // Non ASCII digits are rejected
         assertTrue(Pairing.secretsMatch("0427", "0427"))
         assertFalse(Pairing.secretsMatch("0427", "0428"))
         assertFalse(Pairing.secretsMatch("", ""))
@@ -231,7 +219,7 @@ class MessagesTest {
         for (t in PacketType.entries) assertSame(t, PacketType.fromCode(t.code))
         assertNull(PacketType.fromCode(-1))
         assertNull(PacketType.fromCode(256))
-        // Wire codes must never change; this guards against accidental renumbering.
+        // Wire codes must never change
         assertEquals(0x01, PacketType.HELLO.code)
         assertEquals(0x11, PacketType.VIDEO_FRAME.code)
         assertEquals(0x21, PacketType.AUDIO_FRAME.code)

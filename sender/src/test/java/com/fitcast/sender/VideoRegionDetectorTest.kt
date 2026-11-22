@@ -10,12 +10,11 @@ import org.junit.Test
 import java.util.Random
 
 class VideoRegionDetectorTest {
-
     private val w = 256
     private val h = 115
     private val rnd = Random(7)
 
-    // Synthetic phone screen: black background, static bright UI blocks, and a "video" rectangle whose pixels change every frame
+    // Synthetic screen with a black background static UI blocks and a moving video area
     private fun frame(video: NormRect?, staticUi: List<NormRect>, dark: Boolean = false): ByteArray {
         val px = ByteArray(w * h * 4)
         for (yTop in 0 until h) for (x in 0 until w) {
@@ -25,8 +24,8 @@ class VideoRegionDetectorTest {
             val inUi = staticUi.any { fx >= it.left && fx < it.right && fy >= it.top && fy < it.bottom }
             val v = when {
                 inVideo -> if (dark) 30 + rnd.nextInt(40) else 40 + rnd.nextInt(200)
-                inUi -> 200 // static, bright
-                else -> 3 // black background
+                inUi -> 200
+                else -> 3
             }
             val i = ((h - 1 - yTop) * w + x) * 4
             px[i] = v.toByte(); px[i + 1] = v.toByte(); px[i + 2] = v.toByte(); px[i + 3] = -1
@@ -53,14 +52,12 @@ class VideoRegionDetectorTest {
 
     @Test
     fun findsOffCentreVideo() {
-        // The player draws the video shifted right (cutout on the left).
         val video = NormRect(0.15f, 0f, 0.95f, 1f)
         assertRect(video, (run(video) as VideoRegionDetector.Result.Region).rect)
     }
 
     @Test
     fun ignoresStaticUiAroundTheVideo() {
-        // Portrait-style layout: video at the top, static title/buttons and a list below it, a header above.
         val video = NormRect(0f, 0.2f, 1f, 0.55f)
         val ui = listOf(NormRect(0f, 0f, 1f, 0.18f), NormRect(0.05f, 0.6f, 0.95f, 0.7f), NormRect(0f, 0.75f, 1f, 1f))
         assertRect(video, (run(video, ui) as VideoRegionDetector.Result.Region).rect)
@@ -68,7 +65,6 @@ class VideoRegionDetectorTest {
 
     @Test
     fun ignoresBrightStaticSidePanel() {
-        // Landscape player with a bright static side panel touching the video.
         val video = NormRect(0f, 0.1f, 0.7f, 0.9f)
         val ui = listOf(NormRect(0.7f, 0f, 1f, 1f))
         assertRect(video, (run(video, ui) as VideoRegionDetector.Result.Region).rect)
@@ -87,11 +83,10 @@ class VideoRegionDetectorTest {
 
     @Test
     fun tinyMovingThingIsNotAVideo() {
-        // A small animated icon / progress spinner.
         assertEquals(VideoRegionDetector.Result.NotVideo, run(NormRect(0.45f, 0.45f, 0.52f, 0.52f)))
     }
 
-    // A coloured loading ring spinning on black (shown by some players before the video starts)
+    // A loading ring spinning on black
     private fun spinnerFrames(gw: Int, gh: Int, n: Int, d: VideoRegionDetector): VideoRegionDetector.Result {
         var r: VideoRegionDetector.Result = VideoRegionDetector.Result.NotReady
         val cx = gw / 2f; val cy = gh / 2f
@@ -106,7 +101,7 @@ class VideoRegionDetectorTest {
                 if (dist in radius * 0.85f..radius) {
                     val a = kotlin.math.atan2(dy.toDouble(), dx.toDouble())
                     val rel = ((a - angle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI)
-                    if (rel < Math.PI) v = 230 // half of the ring is lit and it rotates
+                    if (rel < Math.PI) v = 230 // Half the ring is lit and it rotates
                 }
                 val i = (y * gw + x) * 4
                 px[i] = v.toByte(); px[i + 1] = (v / 4).toByte(); px[i + 2] = (v / 4).toByte(); px[i + 3] = -1
@@ -122,7 +117,6 @@ class VideoRegionDetectorTest {
         assertTrue("spinner was taken for a video: $r", r !is VideoRegionDetector.Result.Region)
     }
 
-    // Portrait screen helpers (grid taller than wide)
     private fun portraitRun(video: NormRect?, ui: List<NormRect> = emptyList(), scroll: Boolean = false): VideoRegionDetector.Result {
         val pw = 115; val ph = 256
         val d = VideoRegionDetector()
@@ -135,7 +129,7 @@ class VideoRegionDetectorTest {
                 val inUi = ui.any { fx >= it.left && fx < it.right && fy >= it.top && fy < it.bottom }
                 val v = when {
                     inVideo -> 40 + rnd.nextInt(200)
-                    scroll -> if (((yTop + f * 7) / 6) % 2 == 0) 220 else 60 // stripes moving up: a scrolling feed
+                    scroll -> if (((yTop + f * 7) / 6) % 2 == 0) 220 else 60 // Stripes moving up like a scrolling feed
                     inUi -> 200
                     else -> 3
                 }
@@ -149,7 +143,6 @@ class VideoRegionDetectorTest {
 
     @Test
     fun portraitFullWidthPlayerIsFound() {
-        // 16:9 player across the top of a 9:20 phone (height ≈ 0.25 of the screen).
         val video = NormRect(0f, 0.08f, 1f, 0.33f)
         val r = portraitRun(video, ui = listOf(NormRect(0.05f, 0.4f, 0.95f, 0.9f)))
         assertTrue("got $r", r is VideoRegionDetector.Result.Region)
@@ -158,7 +151,6 @@ class VideoRegionDetectorTest {
 
     @Test
     fun portraitAnimatedAdIsIgnored() {
-        // A square animated banner in the middle of a portrait page.
         val r = portraitRun(NormRect(0.2f, 0.4f, 0.8f, 0.6f))
         assertTrue("got $r", r !is VideoRegionDetector.Result.Region)
     }
@@ -171,7 +163,7 @@ class VideoRegionDetectorTest {
 
     @Test
     fun portraitVerticalVideoIsLeftFullScreen() {
-        // Shorts / TikTok style: the whole portrait screen moves. Not a landscape player, so no crop.
+        // Full screen portrait motion is not a landscape player so no crop
         val r = portraitRun(NormRect(0f, 0f, 1f, 1f))
         assertTrue("got $r", r !is VideoRegionDetector.Result.Region)
     }
@@ -195,7 +187,6 @@ class VideoCropStabilizerTest {
     private val noBars: (NormRect) -> Boolean = { false }
     private val allBars: (NormRect) -> Boolean = { true }
 
-    // Feeds [rect] every 250 ms from [fromMs] for [durationMs]; returns the last non-null result
     private fun feedFor(
         s: com.fitcast.sender.video.VideoCropStabilizer, rect: NormRect, fromMs: Long, durationMs: Long,
         isBar: (NormRect) -> Boolean = noBars,
@@ -227,7 +218,6 @@ class VideoCropStabilizerTest {
     fun neverShrinksIntoThePictureNoMatterHowLong() {
         val s = com.fitcast.sender.video.VideoCropStabilizer()
         feedFor(s, video, 0, 2000)
-        // Interview with a static background: only the middle moves, for 5 minutes.
         val middle = NormRect(0.3f, 0.1f, 0.7f, 0.9f)
         assertEquals(null, feedFor(s, middle, 2500, 300_000, noBars))
         assertEquals(video, s.applied)
@@ -237,7 +227,6 @@ class VideoCropStabilizerTest {
     fun shrinksOntoBlackBars() {
         val s = com.fitcast.sender.video.VideoCropStabilizer()
         feedFor(s, NormRect.FULL, 0, 2000)
-        // The removed strips have been black for a while: they are pillarbox bars.
         assertEquals(video, feedFor(s, video, 2500, 2500, allBars))
     }
 
@@ -245,7 +234,7 @@ class VideoCropStabilizerTest {
     fun neverMovesOffThePicture() {
         val s = com.fitcast.sender.video.VideoCropStabilizer()
         feedFor(s, video, 0, 2000)
-        val shifted = NormRect(0.2f, 0f, 1f, 1f) // would drop a non-black strip on the left
+        val shifted = NormRect(0.2f, 0f, 1f, 1f)
         assertEquals(null, feedFor(s, shifted, 2500, 60_000, noBars))
     }
 
@@ -282,7 +271,7 @@ class BarMemoryTest {
         val w = 128; val h = 58
         val d = VideoRegionDetector()
         val rnd = Random(3)
-        // Pillarbox bars at 0-10% and 90-100%; the video's own left edge (10-20%) is usually dark but brightens now and then (a dark scene)
+        // Pillarbox bars at both edges while the dark video edge sometimes brightens
         repeat(60) { n ->
             val px = ByteArray(w * h * 4)
             for (y in 0 until h) for (x in 0 until w) {

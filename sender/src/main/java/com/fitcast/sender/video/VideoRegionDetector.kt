@@ -2,35 +2,27 @@ package com.fitcast.sender.video
 
 import kotlin.math.abs
 
-// Finds where the video is playing on the phone screen, so AUTO mode can send exactly that area
+// Finds where video plays on screen so auto mode sends exactly that area
 class VideoRegionDetector(
-    // Luma change (0-255) that counts as "moved" (compression noise in still areas stays below it)
+    // Luma change that counts as motion while compression noise stays below it
     private val diffThreshold: Int = 12,
-    // Per-sample decay of the motion score; 0.97 ≈ remembers the last ~30 samples (~8 s at 4 Hz)
+    // Remembers roughly the last 30 samples
     private val decay: Float = 0.97f,
-    // ~3 s of samples before the first estimate, so brief animations (e.g. app transitions) have faded
+    // About 3 s of samples so brief animations fade before the first estimate
     private val minSamples: Int = 12,
-    // Landscape: the video must be at least this fraction of the screen in both directions
     private val minSizeFraction: Float = 0.3f,
-    // Share of the area whose pixels changed at least once recently
     private val minFill: Float = 0.6f,
-    // Portrait: only a full-width player counts (no animated ads, icons or scrolling feeds)
     private val portraitMinWidth: Float = 0.9f,
-    // Portrait: the player must be landscape-shaped (width / height, in pixels)
     private val portraitMinAspect: Float = 1.2f,
     private val darkLuma: Int = 28,
 ) {
     sealed class Result {
-        // Not enough samples yet (just started, or the capture size changed)
         data object NotReady : Result()
 
-        // Nothing is moving: paused video, static screen
         data object NoMotion : Result()
 
-        // Things move, but not like a video (spinner, animated ad, scrolling feed)
         data object NotVideo : Result()
 
-        // The moving (video) area, normalised, top-left origin
         data class Region(val rect: NormRect) : Result()
     }
 
@@ -39,7 +31,7 @@ class VideoRegionDetector(
     private var cur = IntArray(0)
     private var prev = IntArray(0)
     private var score = FloatArray(0)
-    // Decaying maximum brightness per pixel: stays low only where the screen has been black for ~10 s
+    // Decaying max brightness that stays low only where the screen stayed black
     private var brightMem = FloatArray(0)
     private var samples = 0
     private var colScore = FloatArray(0)
@@ -51,7 +43,6 @@ class VideoRegionDetector(
         h = 0
     }
 
-    // Feeds one RGBA frame of [width] x [height]
     fun feed(rgba: ByteArray, width: Int, height: Int, bottomUp: Boolean, searchRegion: NormRect = NormRect.FULL): Result {
         require(rgba.size >= width * height * 4) { "Buffer too small" }
         if (width != w || height != h) {
@@ -95,12 +86,11 @@ class VideoRegionDetector(
         val t = prev; prev = cur; cur = t
         samples++
         if (samples < minSamples) return Result.NotReady
-        // `prev` now holds the newest frame's luma.
         return evaluate(x0, x1, y0, y1, prev)
     }
 
     private fun evaluate(rx0: Int, rx1: Int, ry0: Int, ry1: Int, luma: IntArray): Result {
-        // 1) Columns.
+        // Columns
         var maxCol = 0f
         for (x in 0 until w) {
             var sum = 0f
@@ -108,11 +98,10 @@ class VideoRegionDetector(
             colScore[x] = sum
             if (sum > maxCol) maxCol = sum
         }
-        // Need some pixels in the busiest column changing on most samples.
         if (maxCol < (ry1 - ry0) * 0.15f) return Result.NoMotion
         val (cx0, cx1) = longestRun(colScore, rx0, rx1, maxCol * 0.25f) ?: return Result.NoMotion
 
-        // 2) Rows, only inside the chosen columns.
+        // Rows inside the chosen columns
         var maxRow = 0f
         for (y in 0 until h) {
             var sum = 0f
@@ -126,7 +115,7 @@ class VideoRegionDetector(
             return Result.NotVideo
         }
 
-        // 3) Snap edges to the real video border
+        // Snap edges to the real video border
         var l = cx0; var r = cx1; var top = cy0; var b = cy1
         val colGrow = maxCol * 0.05f
         val rowGrow = maxRow * 0.05f
@@ -146,7 +135,7 @@ class VideoRegionDetector(
         )
     }
 
-    // Rejects things that move but aren't the video: loading spinners (only their ring changes), small animations
+    // Rejects motion that is not video such as spinners and small animations
     private fun looksLikeVideo(l: Int, r: Int, top: Int, b: Int, rx0: Int, rx1: Int, ry0: Int, ry1: Int): Boolean {
         val cols = r - l + 1
         val rows = b - top + 1
@@ -165,7 +154,6 @@ class VideoRegionDetector(
         return moved >= cols * rows * minFill
     }
 
-    // True if [rect] has been black for roughly the last 10 s: a letterbox/pillarbox bar, not part of the video
     fun isBar(rect: NormRect): Boolean {
         if (w == 0 || h == 0 || samples == 0) return false
         val x0 = (rect.left * w).toInt().coerceIn(0, w)
@@ -173,13 +161,12 @@ class VideoRegionDetector(
         val y0 = (rect.top * h).toInt().coerceIn(0, h)
         val y1 = (rect.bottom * h).toInt().coerceIn(y0, h)
         val total = (x1 - x0) * (y1 - y0)
-        if (total <= 0) return true // thinner than one cell: nothing to protect
+        if (total <= 0) return true // Thinner than one cell so nothing to protect
         var bright = 0
         for (y in y0 until y1) for (x in x0 until x1) if (brightMem[y * w + x] > darkLuma) bright++
         return bright <= total * 0.03f
     }
 
-    // Longest run of indices in
     private fun longestRun(values: FloatArray, from: Int, to: Int, threshold: Float): Pair<Int, Int>? {
         var bestStart = -1; var bestEnd = -1
         var start = -1; var lastHit = -1
@@ -194,7 +181,7 @@ class VideoRegionDetector(
     }
 
     private companion object {
-        // 0.94 per sample at 4 Hz: a bright pixel (200) takes ~8 s to fall below the dark threshold
+        // A bright pixel takes about 8 s to fall below the dark threshold
         const val BRIGHT_DECAY = 0.94f
     }
 
@@ -214,7 +201,6 @@ class VideoRegionDetector(
     }
 }
 
-// Turns the detector's estimates into a crop that never jumps around
 class VideoCropStabilizer(
     private val ignoreBelow: Float = 0.03f,
     private val firstFitMs: Long = 1_500,
@@ -237,7 +223,7 @@ class VideoCropStabilizer(
             contains(rect, current) -> growAfterMs
             removedStrips(current, rect).all(isBar) -> shrinkAfterMs
             else -> {
-                // Would cut into the picture: never, however long the estimate says so.
+                // Never cut into the picture
                 candidate = null
                 return null
             }
@@ -266,7 +252,6 @@ class VideoCropStabilizer(
     }
 
     companion object {
-        // The parts of [old] that are not in [new] (left/right/top/bottom strips)
         fun removedStrips(old: NormRect, new: NormRect): List<NormRect> {
             val out = mutableListOf<NormRect>()
             if (new.left > old.left) out += NormRect(old.left, old.top, minOf(new.left, old.right), old.bottom)

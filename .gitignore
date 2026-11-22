@@ -1,13 +1,59 @@
-*.iml
+# Gradle
 .gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
 .kotlin/
-/local.properties
-/.idea/
-.DS_Store
-/build/
-*/build/
-/captures/
+
+# Local configuration
+local.properties
+*.local.properties
+
+# Android Studio and IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+captures/
+.navigation/
 .externalNativeBuild/
 .cxx/
+
+# Build outputs
 *.apk
 *.aab
+*.ap_
+*.dex
+*.class
+output-metadata.json
+
+# Signing and secrets
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+google-services.json
+secrets.properties
+.env
+.env.*
+
+# Logs and crash dumps
+*.log
+*.hprof
+hs_err_pid*
+replay_pid*
+
+# Lint and test reports
+lint-results*.xml
+lint-results*.html
+
+# Editors
+.vscode/
+*.swp
+*~
+.fleet/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

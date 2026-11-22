@@ -2,7 +2,6 @@ package com.fitcast.receiver.util
 
 import android.util.Log
 
-// Logging with one tag per component
 object RxLog {
     @Volatile var verboseFrames = false
 

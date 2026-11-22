@@ -4,18 +4,18 @@ import android.content.Context
 import android.os.PowerManager
 import com.fitcast.sender.util.FcLog
 
-// Keeps casting going when the phone's screen timeout expires: holds a "screen dim" wake lock while casting
+// Holds a dim wake lock so the screen timeout does not stop casting
 class ScreenKeeper(context: Context) {
     private val pm = context.applicationContext.getSystemService(PowerManager::class.java)
     private var wakeLock: PowerManager.WakeLock? = null
 
-    @Suppress("DEPRECATION") // SCREEN_DIM_WAKE_LOCK is deprecated but still the only way to keep the screen on from a service.
+    @Suppress("DEPRECATION") // Deprecated but still the only way to keep the screen on from a service
     fun start() {
         if (wakeLock?.isHeld == true) return
         try {
             wakeLock = pm.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "FitCast:mirroring").apply {
                 setReferenceCounted(false)
-                acquire(MAX_HOLD_MS) // safety net: released on stop long before this
+                acquire(MAX_HOLD_MS) // Safety net since it is released on stop
             }
         } catch (e: Exception) {
             FcLog.w(TAG, "Could not keep the screen on", e)

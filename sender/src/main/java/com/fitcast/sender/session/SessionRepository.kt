@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-// What a session sends its picture to
 sealed class MirrorTarget {
     abstract val displayName: String
 
@@ -16,7 +15,6 @@ sealed class MirrorTarget {
         override val displayName get() = endpoint.name
     }
 
-    // Milestone-3 style test: capture + crop + encode into an MP4 on the phone, no TV needed
     data class RecordClip(val seconds: Int = 15) : MirrorTarget() {
         override val displayName get() = "Test recording (${seconds}s)"
     }
@@ -43,19 +41,16 @@ data class LiveStats(
 data class SessionState(
     val phase: Phase = Phase.IDLE,
     val targetName: String = "",
-    // Last error / end reason to show the user (cleared when a new session starts)
     val message: String? = null,
-    // Live notice, e.g
     val notice: String? = null,
     val stats: LiveStats = LiveStats(),
     val lastRecording: Uri? = null,
-    // Set when the TV asked for a pairing code (wrong/missing code): the UI prompts for it
     val pairingNeededFor: ReceiverEndpoint? = null,
 ) {
     val isActive: Boolean get() = phase != Phase.IDLE
 }
 
-// Single source of truth shared by the foreground service, the notification and the UI
+// Single source of truth for the service the notification and the UI
 object SessionRepository {
     private val mutable = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = mutable.asStateFlow()

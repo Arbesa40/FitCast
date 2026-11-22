@@ -7,7 +7,6 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
 
-// What we learned about one encoder on this phone
 data class EncoderInfo(
     val name: String,
     val mime: String,
@@ -19,12 +18,10 @@ data class EncoderInfo(
     val bitrateRange: IntRange,
     val supportsVbr: Boolean,
     val supportsCbr: Boolean,
-    // Highest frame rate supported at 1080p / 720p (0 = size not supported)
     val maxFps1080: Int,
     val maxFps720: Int,
     internal val caps: CodecCapabilities,
 ) {
-    // True if the encoder claims it can do [w] x [h] at [fps]
     fun supports(w: Int, h: Int, fps: Int): Boolean {
         val vc = caps.videoCapabilities ?: return false
         return try {
@@ -34,7 +31,7 @@ data class EncoderInfo(
         }
     }
 
-    // Alignment to use for output sizes: at least 8 (scrcpy's experience), more if the encoder requires it
+    // Align sizes to at least 8 pixels or more if the encoder requires it
     val alignment: Int get() = maxOf(8, widthAlignment, heightAlignment)
 
     fun clampBitrate(bps: Int): Int = bps.coerceIn(bitrateRange.first, bitrateRange.last)
@@ -49,7 +46,6 @@ data class EncoderInfo(
     }
 }
 
-// Enumerates H.264 encoders with MediaCodecList and orders them best-first: hardware before software, and among those
 object EncoderProbe {
     const val MIME_AVC = MediaFormat.MIMETYPE_VIDEO_AVC
 
@@ -104,7 +100,6 @@ object EncoderProbe {
         )
     }
 
-    // Largest size/fps any encoder supports, for the HELLO sent to the receiver
     fun maxCapability(): Triple<Int, Int, Int> {
         val best = encoders().firstOrNull() ?: return Triple(1280, 720, 30)
         return when {
@@ -114,7 +109,6 @@ object EncoderProbe {
         }
     }
 
-    // Video MIME types the phone can encode (for HELLO)
     fun encodableVideoMimes(): List<String> = listOf(MediaFormat.MIMETYPE_VIDEO_AVC, MediaFormat.MIMETYPE_VIDEO_HEVC)
         .filter { m ->
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { it.isEncoder && m in it.supportedTypes }

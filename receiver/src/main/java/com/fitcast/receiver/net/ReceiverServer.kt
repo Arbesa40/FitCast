@@ -21,7 +21,6 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 
-// TCP server + NSD advertisement
 class ReceiverServer(
     context: Context,
     private val identity: ReceiverIdentity,
@@ -39,7 +38,6 @@ class ReceiverServer(
     @Volatile var current: ReceiverSession? = null
         private set
 
-    // Port actually bound (the default unless it was taken)
     var port: Int = 0
         private set
 
@@ -57,7 +55,7 @@ class ReceiverServer(
         serverSocket = ss
         port = ss.localPort
         acceptThread = Thread({ acceptLoop(ss) }, "FitCastRx-Accept").apply { start() }
-        // Some Wi-Fi drivers filter broadcast/multicast packets unless a lock is held.
+        // Some WiFi drivers filter broadcast packets unless a lock is held
         multicastLock = wifi?.createMulticastLock("FitCastRx")?.apply {
             setReferenceCounted(false)
             try { acquire() } catch (e: SecurityException) { RxLog.w(TAG, "No multicast lock", e) }
@@ -104,7 +102,7 @@ class ReceiverServer(
         }
     }
 
-    // Answers phones' UDP broadcast discovery requests (works where mDNS is blocked)
+    // Answers UDP discovery requests where mDNS is blocked
     private fun startUdpResponder() {
         val socket = try {
             DatagramSocket(null).apply {
@@ -187,7 +185,6 @@ class ReceiverServer(
     companion object {
         private const val TAG = "Server"
 
-        // This TV's IPv4 addresses for the idle screen (Wi-Fi and Ethernet), best first
         fun localIpv4Addresses(): List<String> = try {
             NetworkInterface.getNetworkInterfaces().toList()
                 .filter { it.isUp && !it.isLoopback && !it.isVirtual }

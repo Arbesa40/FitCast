@@ -1,6 +1,6 @@
 package com.fitcast.protocol
 
-// A tiny thread-safe pool of byte arrays, used to move encoded frames between threads without allocating a new array per frame
+// Thread safe pool of byte arrays for passing encoded frames between threads
 class BufferPool(private val maxPooled: Int = 24) {
     private val free = ArrayDeque<ByteArray>()
 
@@ -15,7 +15,6 @@ class BufferPool(private val maxPooled: Int = 24) {
                 }
             }
         }
-        // Headroom so the next slightly larger frame can reuse this array.
         return ByteArray(minSize + (minSize shr 2) + 64)
     }
 
@@ -24,7 +23,6 @@ class BufferPool(private val maxPooled: Int = 24) {
             if (free.size < maxPooled) {
                 free.addLast(buffer)
             } else {
-                // Keep the larger arrays: drop the smallest pooled one if this one is bigger.
                 val smallest = free.minByOrNull { it.size } ?: return
                 if (smallest.size < buffer.size) {
                     free.remove(smallest)

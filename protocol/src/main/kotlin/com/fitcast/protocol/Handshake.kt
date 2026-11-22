@@ -3,19 +3,13 @@ package com.fitcast.protocol
 import java.io.EOFException
 import java.io.IOException
 
-// Outcome of the sender side of the handshake
 sealed class HandshakeResult {
-    // Receiver accepted
     data class Accepted(val receiver: Hello, val ack: HelloAck) : HandshakeResult()
 
-    // Receiver refused (wrong code, busy, version mismatch, ...)
     data class Rejected(val ack: HelloAck) : HandshakeResult()
 }
 
-// Handshake helpers shared by both apps (see the sequence diagram on [Message])
 object Handshake {
-
-    // Sender side: sends [hello] and waits for the receiver's HELLO + HELLO_ACK
     @Throws(IOException::class)
     fun asSender(reader: PacketReader, writer: PacketWriter, hello: Hello): HandshakeResult {
         require(hello.role == Hello.Role.SENDER)
@@ -25,7 +19,7 @@ object Handshake {
         while (true) {
             if (!reader.read(packet)) throw EOFException("Receiver closed the connection during the handshake")
             if (packet.type == PacketType.HELLO_ACK) {
-                // HELLO_ACK has a frozen layout, so decode it even if the HELLO version differs.
+                // The ack layout is frozen so decode it even when versions differ
                 val ack = Message.decode(packet) as HelloAck
                 return if (ack.status == HelloAck.Status.OK) {
                     val rx = receiverHello ?: throw ProtocolException("Receiver accepted without sending its HELLO")
@@ -41,13 +35,12 @@ object Handshake {
                 }
                 is Ping -> writer.write(Pong(msg.id, msg.sentAtUs, MonotonicClock.nowUs()))
                 is Bye -> throw ProtocolException("Receiver ended the connection: ${msg.message.ifEmpty { msg.reason.name }}")
-                null -> Unit // unknown packet type from a newer receiver: ignore
+                null -> Unit // Ignore unknown types from newer receivers
                 else -> throw ProtocolException("Unexpected ${packet.type} during handshake")
             }
         }
     }
 
-    // Receiver side: reads the sender's HELLO
     @Throws(IOException::class)
     fun readSenderHello(reader: PacketReader, writer: PacketWriter): Hello {
         val packet = Packet()

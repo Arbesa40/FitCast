@@ -11,7 +11,7 @@ android {
 
     defaultConfig {
         applicationId = "com.fitcast.receiver"
-        // Many Android TV boxes still run Android 7.x.
+        // Many TV boxes still run Android 7
         minSdk = libs.versions.receiverMinSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 6
@@ -42,7 +42,7 @@ kotlin {
 dependencies {
     implementation(project(":protocol"))
 
-    // The receiver deliberately uses plain framework Views (no Compose) to keep it light on 1–2 GB RAM TV boxes
+    // Plain Views instead of Compose to stay light on low memory TV boxes
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
 

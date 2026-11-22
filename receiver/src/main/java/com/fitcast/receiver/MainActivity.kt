@@ -35,7 +35,6 @@ import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-// The TV app: an idle screen (name, IP, port, pairing code) and a full-screen SurfaceView the decoder renders into
 class MainActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "FitCastRx-Lifecycle") }
@@ -93,8 +92,6 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    // ---- HELLO describing this TV ---------------------------------------------------------
-
     private fun buildHello(): Hello {
         val (w, h, refresh) = displayMode()
         return Hello(
@@ -108,7 +105,6 @@ class MainActivity : Activity() {
         )
     }
 
-    // Physical panel size (a 4K TV often runs its UI at 1080p; the aspect is what matters)
     @Suppress("DEPRECATION")
     private fun displayMode(): Triple<Int, Int, Float> {
         val display = windowManager.defaultDisplay
@@ -122,8 +118,6 @@ class MainActivity : Activity() {
         }
         return Triple(w, h, mode.refreshRate)
     }
-
-    // ---- Session callbacks (background threads → main thread) ----------------------------
 
     private val sessionListener = object : ReceiverSession.Listener {
         override fun onStreaming(senderName: String) = ui {
@@ -143,7 +137,7 @@ class MainActivity : Activity() {
         override fun onNotice(notice: Notice) = ui {
             when (notice.kind) {
                 Notice.Kind.CLEAR -> hideNotice()
-                // Older phone builds sent a "protected content" notice on dark screens; not shown any more.
+                // Older phones sent a protected content notice on dark screens which is no longer shown
                 Notice.Kind.BLACK_SCREEN -> Unit
                 else -> showNotice(notice.message, autoHideMs = 0)
             }
@@ -160,10 +154,7 @@ class MainActivity : Activity() {
         main.post(block)
     }
 
-    // ---- UI -------------------------------------------------------------------------------
-
     private fun buildUi() {
-        // Black behind the video (letterbox areas stay black); the idle screen has its own background.
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
 
         surfaceView = SurfaceView(this)
@@ -178,22 +169,20 @@ class MainActivity : Activity() {
 
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 surface = null
-                // The decoder can't outlive its surface: end the stream cleanly.
+                // The decoder cannot outlive its surface so end the stream
                 server?.current?.let { s -> io.execute { s.stop("The TV screen was turned off.") } }
             }
         })
         root.addView(surfaceView, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
 
-        // ---- Idle screen ----
+        // Idle screen
         idlePanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(64), dp(40), dp(64), dp(32))
-            // Charcoal gradient from the logo's background colour.
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(INK_DARK, INK))
         }
 
-        // Brand: logo + wordmark.
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -228,7 +217,6 @@ class MainActivity : Activity() {
         idlePanel.addView(spacer(12))
         statusText = text("", 18f, color = AMBER).also { idlePanel.addView(it) }
 
-        // Bottom: small, focusable action (D-pad friendly).
         idlePanel.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         val forget = TextView(this).apply {
             text = "Forget paired phones"
@@ -249,7 +237,7 @@ class MainActivity : Activity() {
         idlePanel.addView(forget, LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL })
         root.addView(idlePanel, FrameLayout.LayoutParams(MATCH, MATCH))
 
-        // ---- Stats overlay (OK / Menu on the remote) ----
+        // Stats overlay
         overlay = text("", 16f, mono = true).apply {
             gravity = Gravity.START
             background = GradientDrawable().apply {
@@ -264,7 +252,6 @@ class MainActivity : Activity() {
             setMargins(dp(32), dp(24), 0, 0)
         })
 
-        // ---- Notices ("Connected to …") ----
         noticeText = text("", 20f).apply {
             background = GradientDrawable().apply {
                 setColor(0xE6121418.toInt())
@@ -283,7 +270,6 @@ class MainActivity : Activity() {
         refreshIdleInfo()
     }
 
-    // Rounded background that turns brand-red when focused with the remote
     private fun focusBackground() = StateListDrawable().apply {
         addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
             setColor(RED)
@@ -306,7 +292,7 @@ class MainActivity : Activity() {
         } else {
             "Phone can't find this TV?  Tap \"Enter the TV's address\" and type  " + ips.joinToString("  or  ") { "$it$suffix" }
         }
-        // One rounded box per digit.
+
         codeRow.removeAllViews()
         identity.pairingCode.forEachIndexed { i, ch ->
             val box = text(ch.toString(), 48f, bold = true, mono = true).apply {
@@ -335,7 +321,6 @@ class MainActivity : Activity() {
         idlePanel.requestFocus()
     }
 
-    // Sizes the SurfaceView to the video's aspect (fills the screen when within 1.5%)
     private fun layoutSurface() {
         val rw = root.width
         val rh = root.height
@@ -389,7 +374,7 @@ class MainActivity : Activity() {
                     return true
                 }
                 KeyEvent.KEYCODE_BACK -> {
-                    // Back twice to stop, so a stray press on the remote doesn't end the cast.
+                    // Back twice to stop so a stray press does not end the cast
                     val now = android.os.SystemClock.uptimeMillis()
                     if (now - lastBackMs < BACK_CONFIRM_MS) {
                         lastBackMs = 0L
@@ -405,8 +390,6 @@ class MainActivity : Activity() {
         }
         return super.onKeyDown(keyCode, event)
     }
-
-    // ---- Small view helpers ---------------------------------------------------------------
 
     private fun text(value: String, sizeSp: Float, bold: Boolean = false, mono: Boolean = false, color: Int = Color.WHITE) =
         TextView(this).apply {
@@ -433,7 +416,6 @@ class MainActivity : Activity() {
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
         private const val BACK_CONFIRM_MS = 2_500L
 
-        // fitcast brand colours (from the logo).
         private val RED = 0xFFD7262E.toInt()
         private val INK = 0xFF1E2127.toInt()
         private val INK_DARK = 0xFF121418.toInt()

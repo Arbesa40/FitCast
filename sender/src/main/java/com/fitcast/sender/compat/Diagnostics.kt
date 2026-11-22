@@ -9,7 +9,6 @@ import com.fitcast.sender.session.SessionRepository
 import com.fitcast.sender.settings.SenderSettings
 import com.fitcast.sender.util.FcLog
 
-// Builds the text behind the "Copy diagnostics" button
 object Diagnostics {
     fun build(context: Context): String = buildString {
         appendLine("FitCast diagnostics")

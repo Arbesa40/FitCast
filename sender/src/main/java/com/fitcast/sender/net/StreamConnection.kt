@@ -23,7 +23,6 @@ import java.net.Socket
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 
-// One TCP connection to a receiver
 class StreamConnection(
     val endpoint: ReceiverEndpoint,
     private val listener: Listener,
@@ -31,7 +30,6 @@ class StreamConnection(
     interface Listener {
         fun onKeyFrameRequested()
         fun onReceiverStats(stats: Stats) {}
-        // The link is gone
         fun onDisconnected(bye: Bye?, error: Throwable?)
     }
 
@@ -48,17 +46,16 @@ class StreamConnection(
         private set
     val bytesSent: Long get() = if (::writer.isInitialized) writer.bytesWritten else 0L
 
-    // Connects and runs the handshake (blocking, call off the main thread)
     @Throws(IOException::class)
     fun connect(hello: Hello, timeoutMs: Int = 5_000): HandshakeResult {
         val s = Socket()
         socket = s
         try {
             s.tcpNoDelay = true
-            // A small kernel send buffer keeps congestion visible in OUR queue
+            // A small kernel buffer keeps congestion visible in our own queue
             s.sendBufferSize = 128 * 1024
             s.connect(InetSocketAddress(endpoint.host, endpoint.port), timeoutMs)
-            s.soTimeout = 8_000 // handshake must not hang forever
+            s.soTimeout = 8_000 // Handshake must not hang forever
             val reader = PacketReader(BufferedInputStream(s.getInputStream(), 16 * 1024))
             writer = PacketWriter(BufferedOutputStream(s.getOutputStream(), 64 * 1024))
             val result = Handshake.asSender(reader, writer, hello)
@@ -66,7 +63,7 @@ class StreamConnection(
                 closeSocket()
                 return result
             }
-            s.soTimeout = 0 // liveness is tracked by pings from now on
+            s.soTimeout = 0 // Liveness is tracked by pings from now on
             lastHeardMs = nowMs()
             queue.onKeyFrameNeeded = { listener.onKeyFrameRequested() }
             startThreads(reader)
@@ -128,7 +125,7 @@ class StreamConnection(
                         fail(msg, null)
                         return
                     }
-                    else -> Unit // unknown / unexpected types are ignored
+                    else -> Unit
                 }
             }
         } catch (e: IOException) {
@@ -159,7 +156,6 @@ class StreamConnection(
         listener.onDisconnected(bye, error)
     }
 
-    // Closes the connection, telling the receiver why
     fun close(bye: Bye? = Bye(Bye.Reason.USER_STOPPED)) {
         if (closed.getAndSet(true)) return
         if (bye != null && ::writer.isInitialized) {

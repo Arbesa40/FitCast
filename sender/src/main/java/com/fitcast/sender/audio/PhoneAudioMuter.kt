@@ -4,7 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import com.fitcast.sender.util.FcLog
 
-// Makes the sound play on the TV only: mutes the phone's media volume while casting and restores it afterwards
+// Mutes the phone media volume while casting so sound plays only on the TV
 class PhoneAudioMuter(context: Context) {
     private val appContext = context.applicationContext
     private val am = appContext.getSystemService(AudioManager::class.java)
@@ -12,11 +12,10 @@ class PhoneAudioMuter(context: Context) {
     var isMuted = false
         private set
 
-    // Mutes the phone's media stream unless the user had already muted it
     fun mute() {
         if (isMuted) return
         try {
-            if (am.isStreamMute(AudioManager.STREAM_MUSIC)) return // already muted by the user: leave it alone
+            if (am.isStreamMute(AudioManager.STREAM_MUSIC)) return // Already muted by the user so leave it alone
             am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
             isMuted = true
             setFlag(appContext, true)
@@ -51,7 +50,7 @@ class PhoneAudioMuter(context: Context) {
             setFlag(context, false)
         }
 
-        // Called at app start: if a previous session was killed while the phone was muted, unmute
+        // Restores sound if a previous session was killed while muted
         fun restoreIfNeeded(context: Context) {
             if (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("mutedByFitcast", false)) {
                 unmuteNow(context)

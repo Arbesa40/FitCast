@@ -12,7 +12,7 @@ android {
 
     defaultConfig {
         applicationId = "com.fitcast.sender"
-        // Android 10 is required for AudioPlaybackCapture (milestone 5).
+        // Android 10 is required for AudioPlaybackCapture
         minSdk = libs.versions.senderMinSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 6

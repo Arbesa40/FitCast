@@ -49,12 +49,10 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-// One mirroring (or test-recording) session
 class MirrorSession(
     context: Context,
     private val projection: MediaProjection,
     private val target: MirrorTarget,
-    // Called once when the session has fully ended (the service then stops itself)
     private val onEnded: () -> Unit,
 ) {
     private val appContext = context.applicationContext
@@ -69,7 +67,6 @@ class MirrorSession(
     private val trusted = TrustedReceivers(appContext)
     private val screenKeeper = ScreenKeeper(appContext)
     private val muter = PhoneAudioMuter(appContext)
-    // When we muted the phone (uptime ms); 0 = not yet
     private var mutedAtMs = 0L
     private var muteVerified = false
 
@@ -100,7 +97,6 @@ class MirrorSession(
     private var reconnectDeadlineMs = 0L
     private var recordUntilMs = 0L
 
-    // Stats bookkeeping
     private var lastStatsMs = 0L
     private var lastFrames = 0L
     private var lastBytes = 0L
@@ -109,27 +105,21 @@ class MirrorSession(
     private var encoderRestarts = 0
     private var maxCaptureShortSide = 1080
 
-    // ---- Public API (any thread) ---------------------------------------------------------
-
     fun start() = post { startInternal() }
 
     fun stop(message: String? = null) = post { stopInternal(message, Bye(Bye.Reason.USER_STOPPED)) }
 
     fun setCropMode(mode: CropMode) = post { applyCropConfig(mode) }
 
-    // Forget the detected video area and fit again (Auto mode)
     fun refit() = post { renderer?.refit() }
 
-    // Runs [block] on the session thread; silently ignored once the session has ended
     private fun post(block: () -> Unit) {
         try {
             exec.execute(block)
         } catch (e: java.util.concurrent.RejectedExecutionException) {
-            // Session already shut down: late callbacks from codecs/sockets are expected and harmless.
+            // Late callbacks after shutdown are expected and harmless
         }
     }
-
-    // ---- Session thread -------------------------------------------------------------------
 
     private fun startInternal() {
         SessionRepository.update {
@@ -165,11 +155,9 @@ class MirrorSession(
             )
             FcLog.i(TAG, "Receiver aspect ${"%.3f".format(receiverAspect)}, limits $receiverLimits, ladder $ladder")
 
-            // Capture pipeline.
             val snap = displayReader.read()
             snapshot = snap
             FcLog.i(TAG, "Display: ${snap.describe()}")
-            // Capture no larger than the encode size needs
             maxCaptureShortSide = ladder.firstOrNull()?.height ?: 1080
             val (cw, ch) = capCaptureSize(snap.widthPx, snap.heightPx, maxCaptureShortSide)
             captureW = cw
@@ -205,7 +193,6 @@ class MirrorSession(
         }
     }
 
-    // Connects + handshakes
     private fun connectToReceiver(endpoint: ReceiverEndpoint, pairingCode: String, initial: Boolean): Boolean {
         val conn = StreamConnection(endpoint, connectionListener)
         return when (val result = conn.connect(buildHello(endpoint, pairingCode))) {
@@ -231,7 +218,7 @@ class MirrorSession(
                 receiverLimits = rx.videoLimits
                 FcLog.i(TAG, "Receiver ${rx.deviceName} (${rx.deviceModel}): display ${rx.display}, decode ${rx.videoLimits}, codecs ${rx.videoCodecs}")
                 if (!initial) {
-                    // Configs go first, then the connection is published to the encoder threads.
+                    // Send configs before publishing the connection to the encoder threads
                     lastVideoConfig?.let { conn.sendMessage(it) }
                     lastAudioConfig?.let { conn.sendMessage(it) }
                 }
@@ -261,7 +248,6 @@ class MirrorSession(
         )
     }
 
-    // Frame-rate cap: the user's choice, or 30 fps on low-memory phones when set to Auto
     private fun effectiveMaxFps(): Int {
         val user = SenderSettings.current.maxFps
         if (user > 0) return user
@@ -274,7 +260,6 @@ class MirrorSession(
 
     private fun memoryStartLevel(): QualityLevel? = memory.load()?.level?.takeIf { it in ladder }
 
-    // Tries encoders (hardware first) × ladder levels (best first) until one starts
     private fun startEncoderWithFallback(startLevel: QualityLevel?): Boolean {
         val encoders = EncoderProbe.encoders()
         if (encoders.isEmpty()) {
@@ -326,7 +311,6 @@ class MirrorSession(
         return false
     }
 
-    // Replaces the running encoder (resolution change or encoder failure)
     private fun restartEncoder(level: QualityLevel?, reason: String): Boolean {
         if (++encoderRestarts > MAX_ENCODER_RESTARTS) {
             stopInternal("The video encoder keeps failing on this phone ($reason).", Bye(Bye.Reason.ERROR))
@@ -388,14 +372,13 @@ class MirrorSession(
         SessionRepository.update { it.copy(stats = it.stats.copy(captureSize = "${cw}x$ch")) }
     }
 
-    // Periodic work: stats, adaptive bitrate, encoder watchdog, end of test recording
     private fun tick() {
         if (stopping) return
         val now = nowMs()
         val enc = encoder
         val conn = connection
 
-        // Encoder watchdog: frames are being drawn but the encoder produces nothing.
+        // Watchdog for frames drawn while the encoder outputs nothing
         if (enc != null && enc.framesEncoded == 0L && now - encoderStartedAtMs > 4_000 &&
             framesDrawn - framesDrawnAtEncoderStart > 30
         ) {
@@ -406,7 +389,6 @@ class MirrorSession(
             return
         }
 
-        // Adaptive bitrate.
         val backlog = conn?.queue?.backlogMs() ?: 0L
         val rtt = conn?.rttMs ?: 0L
         val a = abr
@@ -414,7 +396,7 @@ class MirrorSession(
             when (val action = a.onSample(now, backlog, rtt)) {
                 is AdaptiveBitrate.Action.SetBitrate -> enc.setBitrate(action.bitrate)
                 AdaptiveBitrate.Action.LowerResolution -> currentLevel?.let { QualityLadder.lower(it, ladder) }?.let { lower ->
-                    encoderRestarts = 0 // deliberate quality changes don't count as failures
+                    encoderRestarts = 0 // Deliberate quality changes do not count as failures
                     if (restartEncoder(lower, "network congested")) {
                         a.resetForNewResolution(encoder?.config?.bitrate ?: 0, now, dropped = true)
                     }
@@ -431,7 +413,6 @@ class MirrorSession(
 
         manageSoundRouting(now)
 
-        // Stats, once a second.
         if (now - lastStatsMs >= 1_000) {
             val e = encoder
             val frames = e?.framesEncoded ?: 0
@@ -462,12 +443,11 @@ class MirrorSession(
         }
     }
 
-    // Sound on the TV only
     private fun manageSoundRouting(nowMs: Long) {
         val a = audio ?: return
         val uptime = android.os.SystemClock.uptimeMillis()
         if (!muter.isMuted && !muteVerified && mutedAtMs == 0L) {
-            // Wait until something is actually playing, so the check below is meaningful.
+            // Wait until audio is playing so the check is meaningful
             if (a.lastSoundMs > 0 && uptime - a.lastSoundMs < 1_000) {
                 muter.mute()
                 mutedAtMs = uptime
@@ -483,7 +463,7 @@ class MirrorSession(
                 uptime - mutedAtMs > 3_000 -> {
                     FcLog.w(TAG, "Capture went silent after muting the phone: unmuting (sound will play on both)")
                     muter.unmute()
-                    muteVerified = true // don't retry this session
+                    muteVerified = true // Do not retry this session
                     SessionRepository.update {
                         it.copy(message = "On this phone the sound can't play on the TV only, so it plays on both.")
                     }
@@ -520,7 +500,7 @@ class MirrorSession(
         stopping = true
         SessionRepository.update { it.copy(phase = Phase.STOPPING) }
         FcLog.i(TAG, "Stopping session" + (message?.let { ": $it" } ?: ""))
-        // Reverse order of start; every step guarded so one failure doesn't leak the rest.
+        // Reverse start order with each step guarded so one failure does not leak the rest
         safe { unregisterDisplayListener?.invoke() }
         safe { screenKeeper.stop() }
         safe { audio?.release() }
@@ -558,14 +538,11 @@ class MirrorSession(
         try { block() } catch (t: Throwable) { FcLog.w(TAG, "Cleanup step failed", t) }
     }
 
-    // ---- Callbacks -----------------------------------------------------------------------
-
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
             post { stopInternal("Screen sharing ended.", Bye(Bye.Reason.CAPTURE_ENDED)) }
         }
 
-        // Android 14+: size of the captured content (whole screen or the single shared app)
         override fun onCapturedContentResize(width: Int, height: Int) {
             post {
                 if (stopping || width <= 0 || height <= 0) return@post
@@ -576,7 +553,6 @@ class MirrorSession(
             }
         }
 
-        // Android 14+: the shared app was hidden/shown (single-app sharing)
         override fun onCapturedContentVisibilityChanged(isVisible: Boolean) {
             post {
                 val notice = if (isVisible) Notice(Notice.Kind.CLEAR)
@@ -669,7 +645,6 @@ class MirrorSession(
         private fun pct(v: Float) = "${(v * 100).roundToInt()}%"
         private fun nowMs() = System.nanoTime() / 1_000_000
 
-        // Scales the capture down (keeping the aspect) so its short side is at most [maxShortSide]
         fun capCaptureSize(w: Int, h: Int, maxShortSide: Int): Pair<Int, Int> {
             val shortSide = minOf(w, h)
             if (shortSide <= maxShortSide || shortSide <= 0) return (w and 1.inv()) to (h and 1.inv())

@@ -52,14 +52,13 @@ class SendQueueTest {
         ms(700)
         assertFalse(q.offerMedia(PacketType.VIDEO_FRAME, buf(10), 0, 7))
         assertEquals(1, keyRequests)
-        // Only the control packet survives.
         assertEquals(1, q.size)
         assertEquals(PacketType.VIDEO_CONFIG, q.take(0)!!.type)
-        // Non-key frames are refused until the keyframe arrives.
+        // Non key frames are refused until a keyframe arrives
         assertFalse(q.offerMedia(PacketType.VIDEO_FRAME, buf(10), 0, 8))
         assertTrue(q.offerMedia(PacketType.VIDEO_FRAME, buf(10), PacketFlags.KEY_FRAME, 9))
         assertTrue(q.offerMedia(PacketType.VIDEO_FRAME, buf(10), 0, 10))
-        // 6 queued video dropped + the frame that triggered the drop + 1 refused P-frame.
+        // Six dropped video frames plus the trigger frame plus one refused P frame
         assertEquals(8L, q.droppedVideo)
     }
 

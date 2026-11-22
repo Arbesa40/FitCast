@@ -4,20 +4,16 @@ import java.io.IOException
 import java.io.OutputStream
 import java.nio.ByteBuffer
 
-// Writes framed packets to a stream (normally a TCP socket's output stream)
 class PacketWriter(private val out: OutputStream) {
     private val lock = Any()
     private val header = ByteArray(Protocol.HEADER_SIZE)
 
-    // Scratch array for copying direct ByteBuffers (MediaCodec output buffers) without per-frame allocation
     private var scratch = ByteArray(0)
 
-    // Total bytes written, including headers
     @Volatile
     var bytesWritten: Long = 0L
         private set
 
-    // Writes one packet whose payload is `payload[offset until offset + length]`
     @Throws(IOException::class)
     fun write(
         type: PacketType,
@@ -41,7 +37,6 @@ class PacketWriter(private val out: OutputStream) {
         }
     }
 
-    // Writes one packet whose payload is the remaining bytes of [buffer] (position..limit)
     @Throws(IOException::class)
     fun write(
         type: PacketType,
@@ -69,7 +64,6 @@ class PacketWriter(private val out: OutputStream) {
         }
     }
 
-    // Encodes and writes a control [Message]
     @Throws(IOException::class)
     fun write(message: Message, flush: Boolean = true) {
         val bytes = message.encode()
@@ -85,7 +79,6 @@ class PacketWriter(private val out: OutputStream) {
         }
     }
 
-    // Fills [header] in place
     private fun writeHeader(typeCode: Int, flags: Int, ptsUs: Long, length: Int) {
         header[0] = typeCode.toByte()
         header[1] = flags.toByte()

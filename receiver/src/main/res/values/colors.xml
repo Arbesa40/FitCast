@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- fitcast brand colours (from the logo) -->
     <color name="fitcast_red">#FFD7262E</color>
     <color name="fitcast_ink">#FF1E2127</color>
     <color name="fitcast_ink_dark">#FF121418</color>

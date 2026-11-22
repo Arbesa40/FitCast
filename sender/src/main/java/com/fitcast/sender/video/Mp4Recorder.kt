@@ -15,7 +15,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// Writes the encoded (already cropped) video to an MP4 in Movies/FitCast, so the crop can be checked on any phone without a TV
+// Records the cropped stream to an MP4 so the crop can be checked without a TV
 class Mp4Recorder(private val context: Context) {
     private var uri: Uri? = null
     private var pfd: ParcelFileDescriptor? = null
@@ -26,7 +26,6 @@ class Mp4Recorder(private val context: Context) {
     @Volatile var samplesWritten = 0
         private set
 
-    // Creates the MediaStore entry
     fun open(): Uri {
         val name = "FitCast_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".mp4"
         val values = ContentValues().apply {
@@ -49,7 +48,7 @@ class Mp4Recorder(private val context: Context) {
     @Synchronized
     fun onFormat(format: MediaFormat) {
         val m = muxer ?: return
-        if (track >= 0) return // the format can be reported twice; the muxer accepts one track
+        if (track >= 0) return // The format can be reported twice but the muxer takes one track
         track = m.addTrack(format)
         m.start()
     }
@@ -58,7 +57,7 @@ class Mp4Recorder(private val context: Context) {
     fun onFrame(buffer: ByteBuffer, info: MediaCodec.BufferInfo, keyFrame: Boolean) {
         val m = muxer ?: return
         if (track < 0) return
-        if (!gotKeyFrame && !keyFrame) return // an MP4 must start on a sync frame
+        if (!gotKeyFrame && !keyFrame) return // An MP4 must start on a sync frame
         gotKeyFrame = true
         if (firstPtsUs < 0) firstPtsUs = info.presentationTimeUs
         val out = MediaCodec.BufferInfo()
@@ -67,7 +66,6 @@ class Mp4Recorder(private val context: Context) {
         samplesWritten++
     }
 
-    // Finalises the file and makes it visible in the gallery
     @Synchronized
     fun close(): Uri? {
         val m = muxer

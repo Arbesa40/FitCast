@@ -15,7 +15,6 @@ import java.nio.ByteBuffer
 import java.util.Random
 
 class FramingTest {
-
     private fun randomBytes(size: Int, seed: Long = 42L) = ByteArray(size).also { Random(seed).nextBytes(it) }
 
     private fun encode(block: (PacketWriter) -> Unit): ByteArray {
@@ -30,9 +29,9 @@ class FramingTest {
             it.write(PacketType.VIDEO_FRAME, byteArrayOf(9, 8, 7), flags = PacketFlags.KEY_FRAME, ptsUs = 0x0102030405060708L)
         }
         val expected = byteArrayOf(
-            0x11, // type VIDEO_FRAME
-            0x01, // flags KEY_FRAME
-            1, 2, 3, 4, 5, 6, 7, 8, // ptsUs
+            0x11, // type
+            0x01, // flags
+            1, 2, 3, 4, 5, 6, 7, 8, // pts
             0, 0, 0, 3, // length
             9, 8, 7, // payload
         )
@@ -123,7 +122,6 @@ class FramingTest {
 
     @Test
     fun largeFrameRoundTrip() {
-        // Bigger than any realistic 4K keyframe.
         val big = randomBytes(6 * 1024 * 1024)
         val bytes = encode { it.write(PacketType.VIDEO_FRAME, big, flags = PacketFlags.KEY_FRAME) }
 
@@ -162,7 +160,7 @@ class FramingTest {
 
     @Test
     fun readerRejectsLengthWithHighBitSet() {
-        // u32 0xFFFFFFFF must not be read as -1 and slip through.
+        // A u32 of 0xFFFFFFFF must not be read as minus one
         val header = ByteArray(Protocol.HEADER_SIZE)
         header[0] = PacketType.VIDEO_FRAME.code.toByte()
         Bytes.putInt(header, 10, -1)
@@ -204,7 +202,7 @@ class FramingTest {
 
     @Test
     fun unknownTypeIsPassedThroughAndStreamStaysInSync() {
-        // Simulate a newer peer sending a type we don't know, followed by a known packet.
+        // A newer peer sends an unknown type followed by a known one
         val out = ByteArrayOutputStream()
         val header = ByteArray(Protocol.HEADER_SIZE)
         header[0] = 0x55
@@ -242,14 +240,14 @@ class FramingTest {
     @Test
     fun writesHeapAndDirectByteBuffers() {
         val data = randomBytes(4096)
-        val heap = ByteBuffer.wrap(data, 100, 1000) // position=100, limit=1100
+        val heap = ByteBuffer.wrap(data, 100, 1000)
         val direct = ByteBuffer.allocateDirect(data.size).put(data).also { it.position(5); it.limit(2005) }
 
         val bytes = encode { w ->
             w.write(PacketType.VIDEO_FRAME, heap, ptsUs = 1)
             w.write(PacketType.VIDEO_FRAME, direct, ptsUs = 2)
         }
-        // Buffer positions must not be consumed (MediaCodec code relies on that).
+        // Buffer positions must not be consumed since MediaCodec code relies on that
         assertEquals(100, heap.position())
         assertEquals(5, direct.position())
 

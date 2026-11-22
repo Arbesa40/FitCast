@@ -60,7 +60,6 @@ import com.fitcast.sender.session.SessionRepository
 import com.fitcast.sender.session.SessionState
 import com.fitcast.sender.video.CropMode
 
-// Callbacks from the home screen into the activity (which owns permissions and consent)
 class HomeActions(
     val onConnect: (ReceiverEndpoint, String) -> Unit,
     val onStop: () -> Unit,
@@ -80,7 +79,6 @@ fun HomeScreen(discovery: ReceiverDiscovery, actions: HomeActions) {
     var pairingFor by remember { mutableStateOf<ReceiverEndpoint?>(null) }
     var showManual by remember { mutableStateOf(false) }
 
-    // The session asks for a code when the TV refused our token or the code was wrong.
     LaunchedEffect(state.pairingNeededFor) {
         state.pairingNeededFor?.let {
             pairingFor = it

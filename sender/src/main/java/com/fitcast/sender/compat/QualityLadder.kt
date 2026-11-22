@@ -3,12 +3,10 @@ package com.fitcast.sender.compat
 import com.fitcast.sender.video.CropMath
 import kotlin.math.roundToInt
 
-// One rung of the encode-quality fallback ladder
 data class QualityLevel(val height: Int, val fps: Int) {
     override fun toString() = "${height}p$fps"
 }
 
-// A concrete encoder configuration to try
 data class EncodeConfig(
     val width: Int,
     val height: Int,
@@ -19,7 +17,7 @@ data class EncodeConfig(
     override fun toString() = "${width}x$height@$fps ${"%.1f".format(bitrate / 1e6)}Mbps"
 }
 
-// Pure logic for choosing encode sizes (spec: 1080p60 → 1080p30 → 720p60 → 720p30 → 540p30)
+// Fallback order is 1080p60 then 1080p30 then 720p60 then 720p30 then 540p30
 object QualityLadder {
     val LEVELS = listOf(
         QualityLevel(1080, 60), QualityLevel(1080, 30),
@@ -27,7 +25,7 @@ object QualityLadder {
         QualityLevel(540, 30),
     )
 
-    // Default bitrate for a level: ~8 Mbps at 1080p60, scaled by pixel count and frame rate
+    // About 8 Mbps at 1080p60 scaled by pixel count and frame rate
     fun defaultBitrate(width: Int, height: Int, fps: Int, userMbps: Float = 0f): Int {
         if (userMbps > 0f) return (userMbps * 1_000_000).roundToInt()
         val pixelsRatio = (width.toDouble() * height) / (1920.0 * 1080.0)
@@ -35,7 +33,6 @@ object QualityLadder {
         return (8_000_000 * pixelsRatio * fpsFactor).roundToInt().coerceIn(1_500_000, 12_000_000)
     }
 
-    // Output size for [height] at [aspect] (width / height), both aligned to [alignment]
     fun outputSize(height: Int, aspect: Float, alignment: Int): Pair<Int, Int> {
         val safeAspect = if (aspect > 0f) aspect else 16f / 9f
         return if (safeAspect >= 1f) {
@@ -49,7 +46,6 @@ object QualityLadder {
         }
     }
 
-    // Candidate levels from best to worst, filtered by the receiver's limits and the user caps
     fun candidates(
         receiverMaxWidth: Int,
         receiverMaxHeight: Int,
@@ -70,7 +66,6 @@ object QualityLadder {
         return if (idx > 0) list.subList(idx, list.size) else list
     }
 
-    // The next lower rung after [current] within [candidates], or null if already at the bottom
     fun lower(current: QualityLevel, candidates: List<QualityLevel>): QualityLevel? {
         val i = candidates.indexOf(current)
         return if (i >= 0 && i + 1 < candidates.size) candidates[i + 1] else null

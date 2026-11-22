@@ -1,1 +1,1 @@
-# Project-specific ProGuard rules (minify is off for now).
+# Project specific ProGuard rules and minify is off for now

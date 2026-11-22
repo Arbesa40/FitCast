@@ -20,7 +20,6 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 
-// Finds receivers two ways at once and merges the results
 class ReceiverDiscovery(context: Context) {
     private val appContext = context.applicationContext
     private val nsd = appContext.getSystemService(NsdManager::class.java)
@@ -29,8 +28,6 @@ class ReceiverDiscovery(context: Context) {
 
     private val found = MutableStateFlow<List<ReceiverEndpoint>>(emptyList())
     val receivers: StateFlow<List<ReceiverEndpoint>> = found.asStateFlow()
-    private val searching = MutableStateFlow(false)
-    val isSearching: StateFlow<Boolean> = searching.asStateFlow()
 
     private var multicastLock: WifiManager.MulticastLock? = null
     private var listener: NsdManager.DiscoveryListener? = null
@@ -50,7 +47,6 @@ class ReceiverDiscovery(context: Context) {
         val l = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) {
                 FcLog.i(TAG, "Discovery started")
-                searching.value = true
             }
 
             override fun onDiscoveryStopped(serviceType: String) {}
@@ -69,7 +65,7 @@ class ReceiverDiscovery(context: Context) {
             }
 
             override fun onServiceLost(info: NsdServiceInfo) {
-                // Not removed immediately: mDNS "lost" events are noisy, and UDP keeps the list fresh.
+                // Not removed right away since mDNS lost events are noisy
                 FcLog.d(TAG, "NSD lost ${info.serviceName}")
             }
         }
@@ -91,23 +87,18 @@ class ReceiverDiscovery(context: Context) {
         listener = null
         resolveQueue.clear()
         resolving = false
-        searching.value = false
         releaseLock()
     }
 
-    // Clears the list and searches again (the "refresh" button)
     fun restart() {
         stop()
         found.value = emptyList()
         main.postDelayed({ start() }, 300)
     }
 
-    // ---- UDP broadcast discovery ------------------------------------------------------------
-
     private fun startUdp() {
         if (udpRunning) return
         udpRunning = true
-        searching.value = true
         udpThread = Thread({ udpLoop() }, "FitCast-UdpDiscovery").apply { isDaemon = true; start() }
     }
 
@@ -163,7 +154,7 @@ class ReceiverDiscovery(context: Context) {
         }
     }
 
-    // 255.255.255.255 plus each Wi-Fi/Ethernet subnet's directed broadcast (some routers only pass those)
+    // Global broadcast plus each subnet broadcast since some routers only pass those
     private fun broadcastAddresses(): List<InetAddress> {
         val list = mutableListOf<InetAddress>()
         try {
@@ -178,7 +169,6 @@ class ReceiverDiscovery(context: Context) {
         return list.distinct()
     }
 
-    // Adds or updates a receiver, de-duplicating by id, then by address
     private fun addEndpoint(endpoint: ReceiverEndpoint, via: String) {
         val existing = found.value
         val same = existing.firstOrNull {
@@ -199,7 +189,7 @@ class ReceiverDiscovery(context: Context) {
         resolveNext()
     }
 
-    @Suppress("DEPRECATION") // resolveService is deprecated on API 34 but still works and is simple
+    @Suppress("DEPRECATION") // Deprecated on API 34 but still works
     private fun resolveNext() {
         if (resolving) return
         val next = resolveQueue.removeFirstOrNull() ?: return

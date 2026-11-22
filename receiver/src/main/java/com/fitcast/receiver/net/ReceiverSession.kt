@@ -30,7 +30,6 @@ import java.io.IOException
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
 
-// Live numbers for the TV overlay
 data class ReceiverStats(
     val width: Int = 0,
     val height: Int = 0,
@@ -43,7 +42,6 @@ data class ReceiverStats(
     val audio: Boolean = false,
 )
 
-// One phone connected to this TV: handshake (version, pairing)
 class ReceiverSession(
     private val socket: Socket,
     private val identity: ReceiverIdentity,
@@ -57,7 +55,7 @@ class ReceiverSession(
         fun onNotice(notice: Notice)
         fun onStats(stats: ReceiverStats)
         fun onPaired()
-        // Always called exactly once at the end, with a user-readable reason (or null)
+        // Called exactly once at the end with a readable reason or null
         fun onEnded(reason: String?)
     }
 
@@ -72,7 +70,6 @@ class ReceiverSession(
     private var videoConfig: VideoConfig? = null
     @Volatile private var bytesIn = 0L
 
-    // Runs the whole session on the calling thread (the server's per-connection thread)
     fun run() {
         var reason: String? = null
         try {
@@ -111,7 +108,6 @@ class ReceiverSession(
         }
     }
 
-    // Pairing check, then our HELLO + HELLO_ACK
     private fun authorize(hello: Hello): Boolean {
         val tokenOk = identity.isTrustedToken(hello.pairingToken)
         val codeOk = hello.pairingCode.isNotEmpty() &&
@@ -207,7 +203,7 @@ class ReceiverSession(
         try {
             writer.write(msg)
         } catch (e: IOException) {
-            // The read loop will notice the broken socket and end the session.
+            // The read loop will notice the broken socket and end the session
         }
     }
 
@@ -257,7 +253,6 @@ class ReceiverSession(
         }, "FitCastRx-Timer").apply { isDaemon = true; start() }
     }
 
-    // Ends the session from the TV side (Back button, app closing)
     fun stop(reason: String) {
         if (::writer.isInitialized) send(Bye(Bye.Reason.SHUTDOWN, reason))
         finish(reason)

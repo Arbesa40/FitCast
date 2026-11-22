@@ -4,14 +4,14 @@ import java.io.ByteArrayInputStream
 import java.io.FilterInputStream
 import java.io.InputStream
 
-// Simulates a slow TCP connection: each read() returns at most [chunk] bytes, regardless of how many were asked for
+// Simulates a slow socket where each read returns at most chunk bytes
 class TrickleInputStream(bytes: ByteArray, private val chunk: Int) :
     FilterInputStream(ByteArrayInputStream(bytes)) {
     override fun read(b: ByteArray, off: Int, len: Int): Int =
         super.read(b, off, minOf(len, chunk))
 }
 
-// Returns the bytes in a fixed, irregular sequence of read sizes (1, 3, 7, 2, 13, ...)
+// Returns bytes in a fixed irregular sequence of read sizes
 class IrregularInputStream(bytes: ByteArray) : InputStream() {
     private val src = ByteArrayInputStream(bytes)
     private val sizes = intArrayOf(1, 3, 7, 2, 13, 1, 5, 64, 2, 1000)

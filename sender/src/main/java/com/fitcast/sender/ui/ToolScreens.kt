@@ -43,7 +43,6 @@ import com.fitcast.sender.util.FcLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// What was detected on this phone, plus "Copy diagnostics" (for support / bug reports)
 @Composable
 fun DiagnosticsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -52,7 +51,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     val prefs by SenderSettings.flow.collectAsState()
 
     LaunchedEffect(refresh) {
-        // MediaCodecList queries can take a moment on some phones: keep them off the main thread.
+        // MediaCodecList queries can be slow so keep them off the main thread
         text = withContext(Dispatchers.Default) { Diagnostics.build(context) }
     }
 
@@ -92,7 +91,6 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     }
 }
 
-// Explains battery restrictions and shows manufacturer-specific steps (dontkillmyapp.com)
 @Composable
 fun KeepRunningScreen(onBack: () -> Unit, onRequestBatteryExemption: () -> Unit, onOpenUrl: (String) -> Unit) {
     val context = LocalContext.current

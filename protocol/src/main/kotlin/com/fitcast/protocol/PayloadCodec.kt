@@ -2,7 +2,6 @@ package com.fitcast.protocol
 
 import java.nio.charset.StandardCharsets
 
-// Builds a control-message payload
 class PayloadWriter(initialCapacity: Int = 64) {
     private var buf = ByteArray(initialCapacity)
     var size: Int = 0
@@ -48,7 +47,6 @@ class PayloadWriter(initialCapacity: Int = 64) {
     fun toByteArray(): ByteArray = buf.copyOf(size)
 }
 
-// Reads a control-message payload written by [PayloadWriter]
 class PayloadReader(private val buf: ByteArray, offset: Int = 0, length: Int = buf.size - offset) {
     private var pos = offset
     private val end = offset + length

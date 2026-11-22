@@ -1,4 +1,4 @@
-// Pure Kotlin/JVM library shared by :sender and :receiver
+// Pure Kotlin library shared by sender and receiver
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {

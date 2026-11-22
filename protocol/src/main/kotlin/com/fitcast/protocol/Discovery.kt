@@ -2,9 +2,8 @@ package com.fitcast.protocol
 
 import java.nio.charset.StandardCharsets
 
-// UDP-broadcast discovery, used alongside NSD/mDNS because many routers and phones drop the multicast packets mDNS relies on
+// UDP broadcast discovery for networks that drop mDNS multicast
 object Discovery {
-    // UDP port receivers listen on for discovery requests
     const val PORT = 47801
 
     private const val REQUEST_PREFIX = "FITCAST-DISCOVER"
@@ -22,7 +21,6 @@ object Discovery {
 
     fun encodeResponse(name: String, port: Int, id: String, version: Int = Protocol.VERSION): ByteArray {
         val safeName = name.replace('\n', ' ').replace('\r', ' ').let { n ->
-            // Keep the datagram small even for very long device names.
             var s = n
             while (s.toByteArray(StandardCharsets.UTF_8).size > MAX_NAME_BYTES) s = s.dropLast(1)
             s
@@ -31,7 +29,6 @@ object Discovery {
         return "$RESPONSE_PREFIX\nv=$version\nport=$port\nid=$safeId\nname=$safeName".toByteArray(StandardCharsets.UTF_8)
     }
 
-    // Parses a receiver's answer; returns null for anything that isn't a valid FitCast response
     fun decodeResponse(data: ByteArray, length: Int): Response? {
         if (length <= 0 || length > 1024) return null
         val text = String(data, 0, length, StandardCharsets.UTF_8)

@@ -1,24 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Network: TCP stream to the TV, NSD discovery (mDNS needs multicast). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
-    <!-- Foreground service that owns the MediaProjection. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-    <!-- Playback-audio capture uses RECORD_AUDIO; Android 14 wants the microphone FGS type for it. -->
+    <!-- Playback capture needs the record audio permission and the microphone service type -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- Android 13+: the ongoing "Mirroring" notification. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- "Keep FitCast running" screen: ask to be exempt from battery optimisation. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Keep the screen on (dimmed) while casting, so the screen timeout doesn't stop capture. -->
+    <!-- Keeps the screen dimmed on while casting so the timeout does not stop capture -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application

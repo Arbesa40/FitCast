@@ -3,7 +3,6 @@ package com.fitcast.sender.compat
 import android.content.Context
 import android.os.Build
 
-// Remembers the encoder configuration that last worked on this phone
 class EncoderMemory(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("fitcast_encoder", Context.MODE_PRIVATE)
     private val buildKey = "${Build.FINGERPRINT}"

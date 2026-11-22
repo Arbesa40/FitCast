@@ -5,7 +5,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// Logging with one tag per component ("FitCast/Encoder", "FitCast/Net", ...)
 object FcLog {
     @Volatile
     var verboseFrames: Boolean = false
@@ -34,7 +33,6 @@ object FcLog {
         remember("E", component, if (t != null) "$msg: $t" else msg)
     }
 
-    // Per-frame detail
     fun frame(component: String, msg: () -> String) {
         if (verboseFrames) Log.v(tag(component), msg())
     }

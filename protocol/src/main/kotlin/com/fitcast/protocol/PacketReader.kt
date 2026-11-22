@@ -4,21 +4,18 @@ import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 
-// Reads framed packets from a stream (normally a TCP socket's input stream)
 class PacketReader(
     private val input: InputStream,
     private val maxPayloadSize: Int = Protocol.MAX_PAYLOAD_SIZE,
 ) {
     private val header = ByteArray(Protocol.HEADER_SIZE)
 
-    // Total bytes read, including headers
     var bytesRead: Long = 0L
         private set
 
-    // Reads the next packet into [into], reusing its payload array when it is big enough
     @Throws(IOException::class)
     fun read(into: Packet): Boolean {
-        // Read the first byte separately so we can tell "clean close" from "truncated packet".
+        // Read one byte first to tell a clean close from a truncated packet
         val first = input.read()
         if (first < 0) return false
         header[0] = first.toByte()
@@ -29,7 +26,7 @@ class PacketReader(
         val ptsUs = Bytes.getLong(header, 2)
         val length = Bytes.getInt(header, 10)
 
-        // `length` is a u32 on the wire; values >= 2^31 show up here as negative Ints.
+        // Length is u32 on the wire so huge values arrive as negative ints
         if (length < 0 || length > maxPayloadSize) {
             val unsigned = length.toLong() and 0xFFFF_FFFFL
             throw ProtocolException(
@@ -49,7 +46,6 @@ class PacketReader(
         return true
     }
 
-    // Convenience variant that allocates a new [Packet]
     @Throws(IOException::class)
     fun read(): Packet? {
         val packet = Packet()

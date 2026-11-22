@@ -6,7 +6,6 @@ import android.media.MediaFormat
 import android.os.Build
 import com.fitcast.protocol.VideoLimits
 
-// What this TV can decode, probed at runtime with MediaCodecList (never assumed)
 object DecoderCaps {
     private val candidates = listOf(
         Triple(3840, 2160, 60), Triple(3840, 2160, 30),
@@ -24,7 +23,7 @@ object DecoderCaps {
             }
             if (ok) return VideoLimits(w, h, fps)
         }
-        return VideoLimits(1280, 720, 30) // conservative default if the tables are empty/broken
+        return VideoLimits(1280, 720, 30) // Default if the codec tables are empty or broken
     }
 
     fun decodableVideoMimes(): List<String> =
@@ -33,7 +32,7 @@ object DecoderCaps {
     fun decodableAudioMimes(): List<String> =
         listOf(MediaFormat.MIMETYPE_AUDIO_AAC).filter { decodersFor(it).isNotEmpty() }
 
-    // True if the default decoder for [mime] advertises the low-latency feature (API 30+)
+    // True if the default decoder supports low latency on API 30 and later
     fun supportsLowLatency(mime: String): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         return decodersFor(mime).any { info ->

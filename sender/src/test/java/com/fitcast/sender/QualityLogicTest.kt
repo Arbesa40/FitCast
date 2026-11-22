@@ -9,7 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QualityLogicTest {
-
     @Test
     fun ladderOrderMatchesSpec() {
         assertEquals(
@@ -25,7 +24,7 @@ class QualityLogicTest {
             listOf("720p30", "540p30"),
             QualityLadder.candidates(1920, 1080, 60, userMaxHeight = 720, userMaxFps = 30).map { it.toString() },
         )
-        // A receiver that can't do even 540p still gets the lowest rung.
+        // A receiver below 540p still gets the lowest rung
         assertEquals(listOf("540p30"), QualityLadder.candidates(640, 360, 30).map { it.toString() })
     }
 
@@ -58,13 +57,13 @@ class QualityLogicTest {
     @Test
     fun abrStepsDownOnSustainedCongestion() {
         val abr = AdaptiveBitrate(8_000_000)
-        assertNull(abr.onSample(0, 300, 20)) // one sample is not enough
+        assertNull(abr.onSample(0, 300, 20)) // One sample is not enough
         assertEquals(AdaptiveBitrate.Action.SetBitrate(6_000_000), abr.onSample(500, 300, 20))
         assertNull(abr.onSample(1000, 300, 20))
         assertEquals(AdaptiveBitrate.Action.SetBitrate(4_000_000), abr.onSample(1500, 300, 20))
         abr.onSample(2000, 300, 20)
         assertEquals(AdaptiveBitrate.Action.SetBitrate(2_500_000), abr.onSample(2500, 300, 20))
-        // At the lowest level: after the hold time, ask for a lower resolution.
+        // At the lowest level ask for a lower resolution after the hold time
         var t = 3000L
         var action: AdaptiveBitrate.Action? = null
         while (t < 8000 && action == null) { action = abr.onSample(t, 300, 20); t += 500 }
@@ -74,7 +73,7 @@ class QualityLogicTest {
     @Test
     fun abrStepsUpAfterTenSecondsStable() {
         val abr = AdaptiveBitrate(8_000_000)
-        abr.onSample(0, 300, 20); abr.onSample(500, 300, 20) // → 6 Mbps
+        abr.onSample(0, 300, 20); abr.onSample(500, 300, 20)
         var t = 1000L
         var action: AdaptiveBitrate.Action? = null
         while (action == null) { action = abr.onSample(t, 5, 20); t += 500 }

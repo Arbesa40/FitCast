@@ -12,10 +12,8 @@ import androidx.compose.ui.unit.dp
 
 enum class AppScreen { HOME, SETTINGS, DIAGNOSTICS, KEEP_RUNNING }
 
-// Brand colours, taken from the fitcast logo
 object Brand {
     val Red = Color(0xFFD7262E)
-    val RedDark = Color(0xFFB01D24)
     val Ink = Color(0xFF1E2127)
     val InkDark = Color(0xFF121418)
     val InkRaised = Color(0xFF23272E)
@@ -71,7 +69,6 @@ private val AppShapes = Shapes(
     large = RoundedCornerShape(24.dp),
 )
 
-// fitcast theme: brand red on charcoal (dark) or on light grey (light)
 @Composable
 fun FitCastTheme(content: @Composable () -> Unit) {
     MaterialTheme(

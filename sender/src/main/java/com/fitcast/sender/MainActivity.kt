@@ -34,7 +34,6 @@ import com.fitcast.sender.ui.SettingsActions
 import com.fitcast.sender.ui.SettingsScreen
 import com.fitcast.sender.util.FcLog
 
-// Single activity
 class MainActivity : ComponentActivity() {
     private lateinit var discovery: ReceiverDiscovery
     private lateinit var trusted: TrustedReceivers
@@ -90,7 +89,6 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             FitCastTheme {
-                // Diagnostics / help open from Settings, so Back returns there.
                 val parent = if (screen == AppScreen.DIAGNOSTICS || screen == AppScreen.KEEP_RUNNING) AppScreen.SETTINGS else AppScreen.HOME
                 BackHandler(enabled = screen != AppScreen.HOME) { screen = parent }
                 when (screen) {
@@ -154,10 +152,10 @@ class MainActivity : ComponentActivity() {
 
     private fun requestBatteryExemption() {
         try {
-            @Suppress("BatteryLife") // Mirroring is a long-running, user-initiated foreground task.
+            @Suppress("BatteryLife") // Mirroring is a long running user initiated foreground task
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
         } catch (e: Exception) {
-            // Some OEM builds remove this screen: fall back to the general list.
+            // Some OEM builds remove this screen so open the general list
             try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (ignored: Exception) {}
         }
     }

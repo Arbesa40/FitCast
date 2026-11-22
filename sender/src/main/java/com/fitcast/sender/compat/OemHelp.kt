@@ -2,7 +2,7 @@ package com.fitcast.sender.compat
 
 import android.os.Build
 
-// Manufacturer-specific "keep the app running" instructions (see dontkillmyapp.com)
+// Per manufacturer battery steps based on dontkillmyapp
 object OemHelp {
     data class Help(val vendorName: String, val steps: List<String>, val url: String)
 

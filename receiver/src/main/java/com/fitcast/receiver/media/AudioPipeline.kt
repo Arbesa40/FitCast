@@ -13,7 +13,6 @@ import com.fitcast.protocol.BufferPool
 import com.fitcast.receiver.util.RxLog
 import java.nio.ByteBuffer
 
-// AAC decoder → AudioTrack, on its own thread
 class AudioPipeline(private val pool: BufferPool) {
     private val queue = FrameQueue(pool, maxSpanUs = 250_000, maxFrames = 40)
     private var thread: Thread? = null
@@ -23,7 +22,6 @@ class AudioPipeline(private val pool: BufferPool) {
     private var codec: MediaCodec? = null
     private var track: AudioTrack? = null
 
-    // Clock bookkeeping (written on the audio thread, read by the video thread).
     @Volatile private var sampleRate = 48_000
     @Volatile private var framesWritten = 0L
     @Volatile private var lastEndPtsUs = 0L
@@ -41,13 +39,11 @@ class AudioPipeline(private val pool: BufferPool) {
         pendingConfig = cfg
     }
 
-    // Takes ownership of [data] (a pool array)
     fun push(data: ByteArray, length: Int, ptsUs: Long) {
-        // Every AAC frame is independently decodable, so mark each as a "key" frame for the queue.
+        // Every AAC frame decodes independently so each is marked as a key frame
         queue.push(EncodedFrame(data, length, ptsUs, keyFrame = true, arrivalNs = System.nanoTime()))
     }
 
-    // PTS (sender clock, µs) of the audio currently audible, or null if audio isn't playing
     fun clockUs(): Long? {
         val t = track ?: return null
         if (!active || SystemClock.uptimeMillis() - lastWriteMs > 300) return null
@@ -70,7 +66,6 @@ class AudioPipeline(private val pool: BufferPool) {
                     queue.poll(10)?.let { queue.recycle(it) }
                     continue
                 }
-                // Feed one frame.
                 val frame = queue.poll(5)
                 if (frame != null) {
                     try {
@@ -85,7 +80,6 @@ class AudioPipeline(private val pool: BufferPool) {
                         queue.recycle(frame)
                     }
                 }
-                // Drain all ready PCM into the AudioTrack.
                 while (true) {
                     val out = c.dequeueOutputBuffer(info, 0)
                     if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
@@ -155,7 +149,7 @@ class AudioPipeline(private val pool: BufferPool) {
                     .setChannelMask(mask)
                     .build()
             )
-            .setBufferSizeInBytes(maxOf(minBuf * 2, rate / 20 * channels * 2)) // ≥50 ms
+            .setBufferSizeInBytes(maxOf(minBuf * 2, rate / 20 * channels * 2)) // At least 50 ms
             .setTransferMode(AudioTrack.MODE_STREAM)
             .setSessionId(AudioManager.AUDIO_SESSION_ID_GENERATE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -176,7 +170,7 @@ class AudioPipeline(private val pool: BufferPool) {
         val t = track ?: return
         var off = 0
         while (off < size && running) {
-            val n = t.write(pcm, off, size - off) // blocking: paces this thread to real time
+            val n = t.write(pcm, off, size - off) // Blocking write paces this thread to real time
             if (n <= 0) break
             off += n
         }

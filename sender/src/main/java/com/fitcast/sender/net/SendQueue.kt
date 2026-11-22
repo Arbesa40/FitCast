@@ -8,7 +8,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
-// Outgoing packet queue between the encoders and the socket writer thread
 class SendQueue(
     private val maxBacklogMs: Long = 500,
     private val maxAudioAgeMs: Long = 500,
@@ -31,14 +30,11 @@ class SendQueue(
     private var waitingForKeyFrame = false
     @Volatile private var closed = false
 
-    // Frames dropped because of congestion (video)
     @Volatile var droppedVideo = 0L
         private set
 
-    // Invoked (outside the lock) when the queue dropped video and needs a fresh keyframe
     var onKeyFrameNeeded: (() -> Unit)? = null
 
-    // Copies [buffer]'s remaining bytes and queues a media frame
     fun offerMedia(type: PacketType, buffer: ByteBuffer, flags: Int, ptsUs: Long): Boolean {
         val len = buffer.remaining()
         val isVideo = type == PacketType.VIDEO_FRAME
@@ -72,7 +68,6 @@ class SendQueue(
         return !needKey
     }
 
-    // Queues a control packet (configs, notices, pongs)
     fun offerControl(type: PacketType, payload: ByteArray, urgent: Boolean = false) {
         lock.withLock {
             if (closed) return
@@ -82,7 +77,6 @@ class SendQueue(
         }
     }
 
-    // Blocks until an item is available (or [timeoutMs] passes / the queue is closed)
     fun take(timeoutMs: Long): Item? {
         lock.withLock {
             var remainingNs = TimeUnit.MILLISECONDS.toNanos(timeoutMs)
@@ -92,7 +86,7 @@ class SendQueue(
             }
             if (closed) return null
             val item = items.removeFirst()
-            // Audio that waited too long is useless (the TV would play it late); skip it.
+            // Late audio is useless to the TV so skip it
             if (item.type == PacketType.AUDIO_FRAME &&
                 TimeUnit.NANOSECONDS.toMillis(nanoClock() - item.enqueuedNs) > maxAudioAgeMs
             ) {
@@ -107,12 +101,10 @@ class SendQueue(
         if (item.pooled) pool.release(item.data)
     }
 
-    // How long the oldest queued item has been waiting, in ms
     fun backlogMs(): Long = lock.withLock { backlogMsLocked() }
 
     val size: Int get() = lock.withLock { items.size }
 
-    // Drops everything (used when reconnecting: old frames are worthless)
     fun clear() = lock.withLock {
         items.forEach { recycle(it) }
         items.clear()

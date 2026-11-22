@@ -12,17 +12,12 @@ import com.fitcast.sender.compat.EncoderInfo
 import com.fitcast.sender.util.FcLog
 import java.nio.ByteBuffer
 
-// H.264 encoder with Surface input
 class VideoEncoder(private val sink: Sink) {
-
     interface Sink {
-        // Codec config (SPS/PPS) is known
         fun onVideoFormat(config: VideoConfig, format: MediaFormat)
 
-        // One encoded access unit
         fun onVideoFrame(buffer: ByteBuffer, info: MediaCodec.BufferInfo, keyFrame: Boolean)
 
-        // The codec failed while running (called on the drain thread)
         fun onVideoEncoderError(error: Throwable)
     }
 
@@ -43,9 +38,8 @@ class VideoEncoder(private val sink: Sink) {
     @Volatile var bytesEncoded = 0L
         private set
 
-    // Configures and starts [info] with [cfg]
     fun start(info: EncoderInfo, cfg: EncodeConfig) {
-        val attempts = listOf(true, false) // with optional low-latency keys, then minimal
+        val attempts = listOf(true, false) // Try with low latency keys first then minimal
         var lastError: Exception? = null
         for (withExtras in attempts) {
             val c = MediaCodec.createByCodecName(info.name)
@@ -76,7 +70,7 @@ class VideoEncoder(private val sink: Sink) {
         f.setInteger(MediaFormat.KEY_BIT_RATE, info.clampBitrate(cfg.bitrate))
         f.setInteger(MediaFormat.KEY_FRAME_RATE, cfg.fps)
         f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
-        // Re-send the last frame after 100 ms of no new frames (static screen).
+        // Repeat the last frame after 100 ms so static screens keep flowing
         f.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000L)
         bitrateModeName = "default"
         if (extras) {
@@ -90,7 +84,7 @@ class VideoEncoder(private val sink: Sink) {
                     bitrateModeName = "CBR"
                 }
             }
-            f.setInteger(MediaFormat.KEY_PRIORITY, 0) // 0 = realtime
+            f.setInteger(MediaFormat.KEY_PRIORITY, 0) // Realtime
             f.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) f.setInteger(MediaFormat.KEY_LATENCY, 1)
         }
@@ -117,7 +111,7 @@ class VideoEncoder(private val sink: Sink) {
                             buf.position(info.offset)
                             buf.limit(info.offset + info.size)
                             if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
-                                // SPS/PPS also arrive as a buffer; keep them in case the format lacks csd.
+                                // Keep SPS and PPS buffers in case the format lacks csd
                                 csdFromBuffer = ByteArray(info.size).also { buf.get(it) }
                                 if (formatSent.not()) sendFormat(c.outputFormat, csdFromBuffer)
                                 formatSent = true
@@ -158,7 +152,6 @@ class VideoEncoder(private val sink: Sink) {
         return ByteArray(d.remaining()).also { d.get(it) }
     }
 
-    // Asks for an IDR frame as soon as possible (receiver joined, decoder error, frames dropped)
     fun requestKeyFrame() {
         val c = codec ?: return
         try {
@@ -168,7 +161,6 @@ class VideoEncoder(private val sink: Sink) {
         }
     }
 
-    // Changes the target bitrate on the fly (adaptive quality)
     fun setBitrate(bps: Int) {
         val c = codec ?: return
         try {
@@ -179,7 +171,6 @@ class VideoEncoder(private val sink: Sink) {
         }
     }
 
-    // Stops and releases everything
     fun release() {
         running = false
         drainThread?.join(1_000)

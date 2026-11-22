@@ -2,7 +2,6 @@ package com.fitcast.sender.net
 
 import kotlin.math.roundToInt
 
-// Adaptive quality controller (spec, milestone 6)
 class AdaptiveBitrate(
     baseBitrate: Int,
     private val congestedBacklogMs: Long = 150,
@@ -27,15 +26,13 @@ class AdaptiveBitrate(
     private var congestedSamples = 0
     private var stableSinceMs = -1L
     private var lowestSinceMs = -1L
-    // How many resolution steps below the starting resolution we are
     var resolutionDrops = 0
         private set
 
-    // Call after the encoder is recreated at a new resolution with its own default bitrate
     fun resetForNewResolution(newBaseBitrate: Int, nowMs: Long, dropped: Boolean) {
         base = newBaseBitrate
         if (dropped) resolutionDrops++ else if (resolutionDrops > 0) resolutionDrops--
-        // After dropping resolution start in the middle so we don't immediately re-congest.
+        // Start mid range after a resolution drop to avoid congesting again
         levelIndex = if (dropped) 1 else factors.size - 1
         congestedSamples = 0
         stableSinceMs = nowMs

@@ -9,7 +9,6 @@ import java.io.PipedOutputStream
 import kotlin.concurrent.thread
 
 class HandshakeTest {
-
     private class Pipe {
         private val senderOut = PipedOutputStream()
         private val receiverIn = PipedInputStream(senderOut, 1 shl 16)
@@ -41,7 +40,6 @@ class HandshakeTest {
             p.receiverWriter.write(Ping(1, 5))
             p.receiverWriter.write(receiverHello)
             p.receiverWriter.write(HelloAck(HelloAck.Status.OK, pairingToken = "tok"))
-            // The sender answers the early ping.
             val pong = Message.decode(p.receiverReader.read()!!) as Pong
             assertEquals(1, pong.id)
         }

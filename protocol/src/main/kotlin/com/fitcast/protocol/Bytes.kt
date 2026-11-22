@@ -1,6 +1,5 @@
 package com.fitcast.protocol
 
-// Big-endian helpers for reading/writing integers in a ByteArray without allocating
 internal object Bytes {
     fun putInt(b: ByteArray, i: Int, v: Int) {
         b[i] = (v ushr 24).toByte()

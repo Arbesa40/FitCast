@@ -5,7 +5,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
-// One encoded frame waiting to be decoded
 class EncodedFrame(
     val data: ByteArray,
     val length: Int,
@@ -14,7 +13,7 @@ class EncodedFrame(
     val arrivalNs: Long,
 )
 
-// Jitter buffer between the network thread and a decoder thread, kept deliberately small
+// Small jitter buffer between the network thread and a decoder thread
 class FrameQueue(
     private val pool: BufferPool,
     @Volatile var maxSpanUs: Long = 150_000,
@@ -28,7 +27,6 @@ class FrameQueue(
     @Volatile var dropped = 0L
         private set
 
-    // Adds a frame
     fun push(frame: EncodedFrame): Boolean = lock.withLock {
         if (waitingForKey && !frame.keyFrame) {
             dropped++
@@ -44,7 +42,7 @@ class FrameQueue(
     private fun trimLocked(): Boolean {
         val span = spanLocked()
         if (span <= maxSpanUs && frames.size <= maxFrames) return false
-        // Keep from the newest keyframe onwards (if it isn't already the head).
+        // Keep from the newest keyframe onwards
         var lastKey = -1
         for (i in frames.indices.reversed()) if (frames[i].keyFrame) { lastKey = i; break }
         if (lastKey > 0) {
@@ -65,7 +63,6 @@ class FrameQueue(
         pool.release(f.data)
     }
 
-    // Next frame, waiting up to [timeoutMs]
     fun poll(timeoutMs: Long): EncodedFrame? = lock.withLock {
         var remaining = TimeUnit.MILLISECONDS.toNanos(timeoutMs)
         while (frames.isEmpty()) {
@@ -77,7 +74,6 @@ class FrameQueue(
 
     fun peek(): EncodedFrame? = lock.withLock { frames.firstOrNull() }
 
-    // Puts a polled frame back at the head (the decoder had no free input buffer yet)
     fun pushFront(frame: EncodedFrame) = lock.withLock {
         frames.addFirst(frame)
         notEmpty.signal()
@@ -85,7 +81,6 @@ class FrameQueue(
 
     fun recycle(frame: EncodedFrame) = pool.release(frame.data)
 
-    // Drops everything; the next accepted frame must be a keyframe
     fun reset() = lock.withLock {
         while (frames.isNotEmpty()) {
             val f = frames.removeFirst()
@@ -95,7 +90,6 @@ class FrameQueue(
         notEmpty.signalAll()
     }
 
-    // PTS distance between the oldest and newest queued frame
     fun spanUs(): Long = lock.withLock { spanLocked() }
 
     val size: Int get() = lock.withLock { frames.size }

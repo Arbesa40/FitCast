@@ -33,7 +33,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-// Foreground service that owns the MediaProjection and the [MirrorSession]
 class MirrorService : Service() {
     private var session: MirrorSession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -61,7 +60,7 @@ class MirrorService : Service() {
                 session?.setCropMode(next) ?: stopSelfCleanly()
             }
             else -> {
-                // Restarted by the system without our extras (START_NOT_STICKY makes this rare): nothing to resume.
+                // Restarted by the system without extras so there is nothing to resume
                 stopSelfCleanly()
             }
         }
@@ -73,7 +72,7 @@ class MirrorService : Service() {
             FcLog.w(TAG, "Session already running; ignoring second start")
             return
         }
-        // 1) Go foreground immediately (required within a few seconds of startForegroundService).
+        // Go foreground right away as startForegroundService requires
         val types = foregroundTypes()
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -88,7 +87,7 @@ class MirrorService : Service() {
             return
         }
 
-        // 2) Only now turn the consent into a MediaProjection.
+        // Only now turn the consent into a MediaProjection
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
         val data: Intent? = if (Build.VERSION.SDK_INT >= 33) {
             intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
@@ -111,7 +110,6 @@ class MirrorService : Service() {
         val target = targetFrom(intent)
         markRunning(this, true)
         val s = MirrorSession(this, projection, target) {
-            // Session ended (stop button, TV left, error): leave the foreground and stop.
             scope.launch { stopSelfCleanly() }
         }
         session = s
@@ -121,7 +119,7 @@ class MirrorService : Service() {
 
     private fun foregroundTypes(): Int {
         var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-        // Playback capture uses RECORD_AUDIO; on Android 11+ declare the microphone type too when allowed.
+        // Playback capture also needs the microphone service type on Android 11 and later
         val audioAllowed = SenderSettings.current.audioEnabled &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (audioAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -160,18 +158,10 @@ class MirrorService : Service() {
                 }
                 .distinctUntilChanged()
                 .collect { text ->
-                    lastNotificationText = text
                     if (text != null) getSystemService(NotificationManager::class.java)
                         .notify(NOTIFICATION_ID, buildNotification(text))
                 }
         }
-    }
-
-    private var lastNotificationText: String? = null
-
-    private fun refreshNotification() {
-        val text = lastNotificationText ?: return
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(text))
     }
 
     private fun buildNotification(text: String): Notification {
@@ -211,7 +201,7 @@ class MirrorService : Service() {
     }
 
     override fun onDestroy() {
-        // If Android destroys us while streaming (rare: OEM task killers), release everything.
+        // Release everything if the system destroys us while streaming
         session?.stop("FitCast was stopped.")
         session = null
         markRunning(this, false)
@@ -289,7 +279,7 @@ class MirrorService : Service() {
             }
         }
 
-        // ---- Unexpected-death detection --------------------------------------------------- A "running" flag is written when a session
+        // Detects sessions killed unexpectedly by the system
 
         private fun prefs(context: Context) = context.getSharedPreferences("fitcast_service", Context.MODE_PRIVATE)
 
@@ -324,7 +314,7 @@ class MirrorService : Service() {
             try {
                 context.getSystemService(NotificationManager::class.java).notify(DEATH_NOTIFICATION_ID, n)
             } catch (e: SecurityException) {
-                // POST_NOTIFICATIONS not granted on Android 13+: the in-app banner still shows it.
+                // Notification permission may be missing but the in app banner still shows it
             }
             SessionRepository.update {
                 it.copy(message = "FitCast was closed by your phone's battery saver during the last session. See \"Keep FitCast running\".")
