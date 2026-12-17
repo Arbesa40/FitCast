@@ -23,6 +23,8 @@ object Discovery {
         val safeName = name.replace('\n', ' ').replace('\r', ' ').let { n ->
             var s = n
             while (s.toByteArray(StandardCharsets.UTF_8).size > MAX_NAME_BYTES) s = s.dropLast(1)
+            // Don't leave half of an emoji behind
+            if (s.isNotEmpty() && s.last().isHighSurrogate()) s = s.dropLast(1)
             s
         }
         val safeId = id.filter { it.isLetterOrDigit() }

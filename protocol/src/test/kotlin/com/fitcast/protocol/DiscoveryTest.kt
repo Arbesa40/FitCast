@@ -42,6 +42,14 @@ class DiscoveryTest {
     }
 
     @Test
+    fun trimmingNeverSplitsAnEmoji() {
+        val bytes = Discovery.encodeResponse("x".repeat(197) + "📺📺", 5000, "id")
+        val name = Discovery.decodeResponse(bytes, bytes.size)!!.name
+        // A lone surrogate would be sent as '?'
+        assertEquals("x".repeat(197), name)
+    }
+
+    @Test
     fun invalidResponsesAreRejected() {
         fun parse(s: String) = s.toByteArray().let { Discovery.decodeResponse(it, it.size) }
         assertNull(parse("FITCAST-HERE\nv=1\nport=99999\nid=a\nname=x"))
