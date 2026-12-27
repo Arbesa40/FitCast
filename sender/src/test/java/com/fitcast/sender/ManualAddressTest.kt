@@ -21,6 +21,19 @@ class ManualAddressTest {
     }
 
     @Test
+    fun ipv6() {
+        val bare = parseManualAddress("fe80::1")!!
+        assertEquals("fe80::1", bare.host)
+        assertEquals(Protocol.DEFAULT_PORT, bare.port)
+        val bracketed = parseManualAddress("[fe80::1]:5000")!!
+        assertEquals("fe80::1", bracketed.host)
+        assertEquals(5000, bracketed.port)
+        assertEquals(Protocol.DEFAULT_PORT, parseManualAddress("[fe80::1]")!!.port)
+        assertNull(parseManualAddress("[]:5000"))
+        assertNull(parseManualAddress("[fe80::1]5000"))
+    }
+
+    @Test
     fun invalidInput() {
         assertNull(parseManualAddress(""))
         assertNull(parseManualAddress("192.168.1.20:"))
