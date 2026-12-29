@@ -73,6 +73,20 @@ fun SettingsScreen(actions: SettingsActions) {
                 }
             }
 
+            SectionTitle("Smoothness")
+            SettingsGroup {
+                val choices = listOf(
+                    Triple(0, "Auto", "Up to 60 fps when your phone can keep up (recommended)"),
+                    Triple(30, "30 fps", "Easier on the battery and on older TVs"),
+                )
+                choices.forEachIndexed { i, (fps, title, subtitle) ->
+                    if (i > 0) GroupDivider()
+                    ChoiceRow(title, subtitle, prefs.maxFps == fps) {
+                        SenderSettings.update { it.copy(maxFps = fps) }
+                    }
+                }
+            }
+
             SettingsGroup {
                 SwitchRow(
                     "Adjust to your Wi-Fi",
