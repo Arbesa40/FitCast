@@ -73,6 +73,14 @@ fun SettingsScreen(actions: SettingsActions) {
                 }
             }
 
+            SettingsGroup {
+                SwitchRow(
+                    "Adjust to your Wi-Fi",
+                    "Lowers quality on a weak connection instead of stuttering",
+                    prefs.adaptiveBitrate,
+                ) { on -> SenderSettings.update { it.copy(adaptiveBitrate = on) } }
+            }
+
             SectionTitle("Sound")
             SettingsGroup {
                 SwitchRow(
